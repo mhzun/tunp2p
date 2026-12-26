@@ -1,0 +1,11 @@
+# TunP2P 客户端（Python 外壳）运行与打包依赖
+# 安装：pip install -r requirements.txt
+# 打包：pip install pyinstaller && build.bat
+
+pywebview>=6.2,<7      # 窗口 + js_api 桥（Windows 上用 WebView2 后端，导入名是 webview）
+pystray>=0.19.5,<0.20  # 系统托盘图标与右键菜单
+Pillow>=10,<14         # pystray 需要 PIL.Image 绘制托盘图标
+pywin32>=306           # 单实例互斥量、UAC 提权、盘符枚举、窗口唤起
+
+# 仅打包时需要（不放进运行时依赖，避免 pip install -r 拖进几百 MB）
+# pyinstaller>=6.0

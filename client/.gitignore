@@ -1,0 +1,16 @@
+# 构建产物（可重建）
+bin/
+obj/
+build/
+dist/
+release/
+__pycache__/
+*.pyc
+*.spec.bak
+node_modules/
+
+# 日志
+*.log
+
+# 本地工具链
+tools/

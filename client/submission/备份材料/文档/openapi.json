@@ -1,0 +1,2476 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TunP2P 本地核心接口",
+    "version": "0.1.0",
+    "description": "tunp2p-core.exe 在 127.0.0.1 上提供的 HTTP + WebSocket 契约，由 Python 外壳 launcher.py 转发给前端。\n\n前端**从不直接连核心**（WebSocket 除外）：请求经 `window.pywebview.api.call_core(method, path, payload, timeout)` 转发，外壳自动附加 `X-Core-Token`。\n\n本文件由 internal/httpapi 的实现逐字段核对生成，是给人和机器共用的唯一权威接口表；文字说明见 docs/core-api.md，二者不一致时以能通过 tunp2p_api_contract.py 的为准。\n\n安全边界：只监听回环、拒绝非回环 Host、每个 /api/* 都校验令牌、请求体上限 1 MiB。令牌绝不写日志。",
+    "x-source-of-truth": [
+      "tunp2p-core/internal/httpapi/director.go",
+      "tunp2p-core/internal/httpapi/handlers.go",
+      "tunp2p-core/internal/httpapi/server.go",
+      "tunp2p-core/internal/httpapi/events.go"
+    ]
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:17899",
+      "description": "外壳默认端口；--port=<端口> 或 core_port 配置可改，实际端口以 app_meta().core_port 为准"
+    }
+  ],
+  "security": [
+    {
+      "coreTokenHeader": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "coreTokenHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Core-Token",
+        "description": "本次会话令牌，外壳用 secrets.token_urlsafe(32) 生成并经 --core-token 传给核心。除 GET /healthz 外每个请求都必须带。缺失或错误 → 401 {\"error\": \"核心令牌校验失败，请重启客户端\"}。"
+      },
+      "coreTokenQuery": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "token",
+        "description": "仅 GET /ws/events 接受查询串令牌（浏览器无法给 WebSocket 握手加自定义头）。其他路径即使带 token 也不会被认。"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "description": "所有失败响应的统一形状。外壳包成 {ok:false, status, error:{code:\"http_4xx\", message}} 交给前端，前端直接展示 message，不需要自己映射状态码。",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "中文可读短语，可直接展示给用户"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "Healthz": {
+        "type": "object",
+        "description": "免鉴权。注意 pid 是字符串而不是数字。",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "version": {
+            "type": "string",
+            "description": "核心构建号，如 0.1.0"
+          },
+          "pid": {
+            "type": "string",
+            "description": "核心进程 PID，字符串形式"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "pid"
+        ],
+        "additionalProperties": false
+      },
+      "State": {
+        "type": "string",
+        "description": "状态机取值，集合是闭合的：外壳托盘按它取图标文件",
+        "enum": [
+          "disconnected",
+          "starting",
+          "punching",
+          "connected",
+          "relay",
+          "error",
+          "missing"
+        ]
+      },
+      "Role": {
+        "type": "string",
+        "description": "房间里的角色；未登录/未加入房间时是空串，前端别按必填枚举渲染",
+        "enum": [
+          "owner",
+          "admin",
+          "member",
+          ""
+        ]
+      },
+      "Link": {
+        "type": "string",
+        "description": "链路类型；未连接时为空串",
+        "enum": [
+          "direct",
+          "relay",
+          ""
+        ]
+      },
+      "StatusView": {
+        "type": "object",
+        "description": "GET /api/status 的正文，也是 WS status 事件的 data。前端每秒级轮询并靠它渲染连接页、托盘色与速率。字段集合是闭合的：缺一个字段就是一个可见的 bug。",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "room_id": {
+            "type": "string"
+          },
+          "invite_code": {
+            "type": "string",
+            "description": "邀请码，当前与 room_id 同形（7K42-QT9M）"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "tun_ip": {
+            "type": "string"
+          },
+          "subnet": {
+            "type": "string",
+            "description": "CIDR，如 10.20.30.0/24"
+          },
+          "suggested_subnet": {
+            "type": "string",
+            "description": "创建房间弹窗预填的网段"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "uptime_sec": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "peers_total": {
+            "type": "integer"
+          },
+          "direct_peers": {
+            "type": "integer"
+          },
+          "down_bps": {
+            "type": "integer",
+            "format": "int64",
+            "description": "字节/秒"
+          },
+          "up_bps": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "core_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "room_id",
+          "invite_code",
+          "role",
+          "tun_ip",
+          "subnet",
+          "suggested_subnet",
+          "nickname",
+          "member_id",
+          "server",
+          "link",
+          "uptime_sec",
+          "peers_total",
+          "direct_peers",
+          "down_bps",
+          "up_bps",
+          "core_version"
+        ],
+        "additionalProperties": false
+      },
+      "InfoView": {
+        "type": "object",
+        "description": "GET /api/info：本机网络画像，连接页与诊断页共用",
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "local_ip": {
+            "type": "string"
+          },
+          "tun_ip": {
+            "type": "string"
+          },
+          "public_ip": {
+            "type": "string",
+            "description": "带端口，如 203.0.113.66:51337"
+          },
+          "nat_type": {
+            "type": "string",
+            "enum": [
+              "full_cone",
+              "restricted",
+              "port_restricted",
+              "symmetric",
+              "unknown",
+              ""
+            ]
+          },
+          "mtu": {
+            "type": "integer"
+          },
+          "ipv6": {
+            "type": "string"
+          },
+          "adapter": {
+            "type": "string",
+            "description": "虚拟网卡名，固定 TunP2P"
+          },
+          "driver": {
+            "type": "string",
+            "description": "固定 wintun"
+          },
+          "sessions": {
+            "type": "integer",
+            "description": "当前 SMB 会话数"
+          },
+          "tun_supported": {
+            "type": "boolean",
+            "description": "本机能否建 wintun 网卡；false 时界面要提示换驱动/权限"
+          }
+        },
+        "required": [
+          "hostname",
+          "os",
+          "local_ip",
+          "tun_ip",
+          "public_ip",
+          "nat_type",
+          "mtu",
+          "ipv6",
+          "adapter",
+          "driver",
+          "sessions",
+          "tun_supported"
+        ],
+        "additionalProperties": false
+      },
+      "MemberView": {
+        "type": "object",
+        "description": "GET /api/members 的一行",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "不可信输入，前端必须转义后渲染"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "device_name": {
+            "type": "string"
+          },
+          "tun_ip": {
+            "type": "string"
+          },
+          "local_ip": {
+            "type": "string"
+          },
+          "public_ip": {
+            "type": "string"
+          },
+          "rtt_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "loss_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "0-100 的丢包百分比"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "path": {
+            "type": "string",
+            "description": "打洞路径描述，可缺省"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "last_seen": {
+            "type": "integer",
+            "format": "int64",
+            "description": "秒级时间戳（核心统一按秒发；外壳见到像毫秒的值会除以 1000）"
+          },
+          "tx_bytes": {
+            "type": "integer",
+            "format": "uint64"
+          },
+          "rx_bytes": {
+            "type": "integer",
+            "format": "uint64"
+          },
+          "psk_bound": {
+            "type": "boolean",
+            "description": "该成员的 PSK 是否与房间一致"
+          }
+        },
+        "required": [
+          "id",
+          "nickname",
+          "hostname",
+          "device_name",
+          "tun_ip",
+          "rtt_ms",
+          "loss_pct",
+          "role",
+          "link",
+          "online",
+          "last_seen",
+          "tx_bytes",
+          "rx_bytes",
+          "psk_bound"
+        ],
+        "additionalProperties": false
+      },
+      "Members": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberView"
+            },
+            "description": "空房间返回空数组，不会返回 null"
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "additionalProperties": false
+      },
+      "ChatMessage": {
+        "type": "object",
+        "description": "一条房间聊天。系统消息带 system:true 且不带 from/from_name，前端不加头像直接内联。",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "发送者靠它去重：POST /api/chat 的响应与 WS 广播里必须是同一个 id"
+          },
+          "from": {
+            "type": "string",
+            "description": "成员 ID；系统消息缺省"
+          },
+          "from_name": {
+            "type": "string",
+            "description": "昵称；系统消息缺省"
+          },
+          "text": {
+            "type": "string",
+            "description": "不可信输入，原样转发，前端转义渲染"
+          },
+          "ts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "秒级时间戳"
+          },
+          "system": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "ts"
+        ],
+        "additionalProperties": false
+      },
+      "ChatHistory": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "ShareView": {
+        "type": "object",
+        "description": "一个共享目录，自己的或别人的。前端用 owner_id !== 我的 member_id 区分「我共享的」和「可用共享」。",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "本机绝对路径，如 D:\\Games\\MAPS"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "readonly": {
+            "type": "boolean"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "mount_count": {
+            "type": "integer",
+            "description": "被多少个成员挂着"
+          },
+          "bytes_total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "owner_id",
+          "owner_name",
+          "path",
+          "alias",
+          "readonly",
+          "online",
+          "mount_count",
+          "bytes_total"
+        ],
+        "additionalProperties": false
+      },
+      "Shares": {
+        "type": "object",
+        "properties": {
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShareView"
+            }
+          }
+        },
+        "required": [
+          "shares"
+        ],
+        "additionalProperties": false
+      },
+      "MountView": {
+        "type": "object",
+        "description": "一个映射到别人共享的盘符",
+        "properties": {
+          "share_id": {
+            "type": "string"
+          },
+          "drive": {
+            "type": "string",
+            "description": "形如 E:"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "共享方已掉线，盘符还在但连不上"
+          }
+        },
+        "required": [
+          "share_id",
+          "drive",
+          "connected",
+          "owner_name",
+          "alias"
+        ],
+        "additionalProperties": false
+      },
+      "Mounts": {
+        "type": "object",
+        "properties": {
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MountView"
+            }
+          }
+        },
+        "required": [
+          "mounts"
+        ],
+        "additionalProperties": false
+      },
+      "GameView": {
+        "type": "object",
+        "description": "用户自定义的游戏端口预设。内置四个预设（红警2/星际/CS1.6/Minecraft）写死在前端 store.js 的 TunP2P.GAMES，核心不下发。",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "POST 时可不带，由核心分配"
+          },
+          "name": {
+            "type": "string",
+            "description": "不能为空"
+          },
+          "process": {
+            "type": "string",
+            "description": "进程名，如 war3.exe；不能为空"
+          },
+          "proto": {
+            "type": "string",
+            "enum": [
+              "TCP",
+              "UDP",
+              "BOTH",
+              ""
+            ]
+          },
+          "ports": {
+            "type": "string",
+            "description": "只接受 6112 / 6112,14404 / 2300-2400 这几种写法；这个串会交给 netsh，白名单是重点"
+          },
+          "broadcast": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "process",
+          "proto",
+          "ports",
+          "broadcast"
+        ],
+        "additionalProperties": false
+      },
+      "Games": {
+        "type": "object",
+        "properties": {
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameView"
+            }
+          }
+        },
+        "required": [
+          "games"
+        ],
+        "additionalProperties": false
+      },
+      "SettingsView": {
+        "type": "object",
+        "description": "GET /api/settings 的正文。键与核心 config.json 的 JSON 标签一致，前端可以用 PUT 单键往返。",
+        "properties": {
+          "server": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "psk": {
+            "type": "string",
+            "description": "未加入房间时为空串"
+          },
+          "mtu": {
+            "type": "integer"
+          },
+          "punch_timeout": {
+            "type": "integer",
+            "description": "打洞超时，秒"
+          },
+          "udp_port": {
+            "type": "integer"
+          },
+          "allow_relay": {
+            "type": "boolean"
+          },
+          "prefer_ipv6": {
+            "type": "boolean"
+          },
+          "auto_reconnect": {
+            "type": "boolean"
+          },
+          "block_unencrypted": {
+            "type": "boolean"
+          },
+          "game_profile": {
+            "type": "string",
+            "description": "当前启用的游戏预设名"
+          },
+          "patch_applied": {
+            "type": "boolean"
+          },
+          "auto_firewall": {
+            "type": "boolean"
+          },
+          "firewall_restrict_to_tun": {
+            "type": "boolean"
+          },
+          "dns_enabled": {
+            "type": "boolean"
+          },
+          "dns_suffix": {
+            "type": "string",
+            "description": "写进 hosts 的后缀，如 .tunp2p"
+          },
+          "log_level": {
+            "type": "string",
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "server",
+          "nickname",
+          "psk",
+          "mtu",
+          "punch_timeout",
+          "udp_port",
+          "allow_relay",
+          "prefer_ipv6",
+          "auto_reconnect",
+          "block_unencrypted",
+          "game_profile",
+          "patch_applied",
+          "auto_firewall",
+          "firewall_restrict_to_tun",
+          "dns_enabled",
+          "dns_suffix",
+          "log_level"
+        ],
+        "additionalProperties": false
+      },
+      "DiagnoseCheck": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "稳定标识，前端可据此排序/图标"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "warn",
+              "fail",
+              "skip",
+              "pending"
+            ],
+            "description": "REST 最终响应里只有 pass/warn/fail(/skip)；WS 的 diagnose 进度帧会额外出现 pending（该项目的骨架占位），done=false 的帧不是最终结果，不要按它统计成败。"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string",
+            "description": "如 RTT 18ms"
+          },
+          "suggestion": {
+            "type": "string",
+            "description": "给用户的下一步建议"
+          },
+          "fixable": {
+            "type": "boolean",
+            "description": "只在可一键修复的行（hosts / firewall）出现且为 true，其余行没有这个键（omitempty）。前端据此画「一键修复」按钮，点击走 POST /api/diagnose/fix。"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "status",
+          "detail"
+        ],
+        "additionalProperties": false
+      },
+      "DiagnoseView": {
+        "type": "object",
+        "description": "POST /api/diagnose 的正文。单项检查失败不会让请求失败——这个页面存在的意义就是告诉你哪些是好的。",
+        "properties": {
+          "summary": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "fail": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pass",
+              "warn",
+              "fail"
+            ],
+            "additionalProperties": false
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiagnoseCheck"
+            }
+          },
+          "done": {
+            "type": "boolean",
+            "description": "false 表示检查被 DiagnoseTimeout 截断，此时 summary 只覆盖已跑完的项"
+          }
+        },
+        "required": [
+          "summary",
+          "checks",
+          "done"
+        ],
+        "additionalProperties": false
+      },
+      "DiagnoseFixView": {
+        "type": "object",
+        "description": "POST /api/diagnose/fix 的 200 正文。修不好不算接口失败：fixed=false + status/detail/message 说明原因（安全软件锁定、权限不足、开关被关闭等），前端据此原位重绘该行。",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "回显请求里的 key（hosts / firewall）"
+          },
+          "title": {
+            "type": "string",
+            "description": "行的中文标题，如「主机名解析」"
+          },
+          "fixed": {
+            "type": "boolean",
+            "description": "true 表示修复成功；false 时 detail/message 是给用户看的原因和下一步"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "warn",
+              "fail"
+            ],
+            "description": "修复后该行的新状态，前端直接替换进诊断列表"
+          },
+          "detail": {
+            "type": "string",
+            "description": "行内展示的中文说明"
+          },
+          "metric": {
+            "type": "string",
+            "description": "如「3 条」或网卡名，omitempty"
+          },
+          "message": {
+            "type": "string",
+            "description": "fixed=false 时给用户的下一步引导，omitempty"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "fixed",
+          "status",
+          "detail"
+        ],
+        "additionalProperties": false
+      },
+      "TrafficView": {
+        "type": "object",
+        "description": "GET /api/traffic 的正文。两个数组是给前端画折线用的，长度固定为采样点数（当前 60），且永远不为 null。",
+        "properties": {
+          "period_up": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "period_down": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "peak_up": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "peak_down": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_up": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_down": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessions": {
+            "type": "integer"
+          },
+          "relay_ratio": {
+            "type": "number",
+            "format": "double",
+            "description": "0-1 的中继流量占比"
+          },
+          "up": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "down": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        "required": [
+          "period_up",
+          "period_down",
+          "peak_up",
+          "peak_down",
+          "total_up",
+          "total_down",
+          "sessions",
+          "relay_ratio",
+          "up",
+          "down"
+        ],
+        "additionalProperties": false
+      },
+      "Logs": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "核心日志尾部，每行一个单行 JSON 字符串"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "LoginResult": {
+        "type": "object",
+        "description": "外壳读顶层的 nickname/member_id 记住登录身份，再把 status 对象交给连接页。",
+        "properties": {
+          "nickname": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusView"
+          }
+        },
+        "required": [
+          "nickname",
+          "member_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RefreshResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusView"
+          }
+        },
+        "required": [
+          "ok",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "PSKResult": {
+        "type": "object",
+        "description": "新 PSK 只在这里出现一次，供房主复制；核心绝不把它写进日志。",
+        "properties": {
+          "psk": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "psk"
+        ],
+        "additionalProperties": false
+      },
+      "EventFrame": {
+        "type": "object",
+        "description": "WebSocket 每帧一条 JSON。",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "status",
+              "members",
+              "chat",
+              "shares",
+              "mounts",
+              "transfer",
+              "traffic",
+              "room",
+              "toast",
+              "pong",
+              "diagnose"
+            ]
+          },
+          "data": {
+            "description": "载荷随 type 变化，见 docs/core-api.md §4.9。diagnose 额外说明：一键诊断的增量进度，每完成一批探针推一次已完成的行，done=true 的那帧是最终结果。"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ]
+      },
+      "TransferEvent": {
+        "type": "object",
+        "description": "SMB 读写进度。同一个 id 会多次推送，前端覆盖旧值并过滤已完成的。",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "dir": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "peer_name": {
+            "type": "string"
+          },
+          "done": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speed": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "dir",
+          "peer_name",
+          "done",
+          "total",
+          "speed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "令牌缺失或不匹配（401）。令牌来自外壳，见到它说明进程对错位了，不是用户输错。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "核心令牌校验失败，请重启客户端"
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "400：参数不合法、请求体超限（1 MiB）、JSON 解析失败或 Host 非回环",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "404 接口不存在（含 /api/members/{id}/ 里未知的动作段）",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "接口不存在"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "405 方法不对，正文会写明要哪个方法",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "该接口只支持 GET 请求"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "healthz",
+        "summary": "就绪探测，免鉴权",
+        "description": "外壳轮询它直到 200，最长 20 秒。故意不带任何房间信息：用户还没登录就会被调用。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "核心在监听",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Healthz"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "状态机快照",
+        "description": "前端每秒级轮询，同时 WS 也推同一个对象。",
+        "responses": {
+          "200": {
+            "description": "状态对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusView"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/info": {
+      "get": {
+        "operationId": "getInfo",
+        "summary": "本机网络画像",
+        "responses": {
+          "200": {
+            "description": "信息对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoView"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "注册节点身份",
+        "description": "用户名去空格后不能为空；密码长度上限 256（信令帧有尺寸上限，超了会在更深处报一个更难懂的错）。登录只是向服务器注册身份，房间数据走点对点。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "server": {
+                    "type": "string",
+                    "description": "信令服务器地址，如 p2p.mhzun.top"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "504": {
+            "description": "信令服务响应超时",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "信令服务响应超时"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "登出，顺带离开房间",
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "operationId": "refresh",
+        "summary": "重新读一遍会话状态",
+        "description": "外壳在机器从睡眠唤醒后调用：令牌可能还有效，但房间基本已经没了，所以只回当前状态，让前端自己判断要不要重进房间。",
+        "responses": {
+          "200": {
+            "description": "当前状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shutdown": {
+      "post": {
+        "operationId": "shutdown",
+        "summary": "请核心自己收尾后退出",
+        "description": "外壳退出流程的唯一入口：先 POST 这里，等 6 秒还没走才 terminate()。核心收到后立刻发出 200 并 flush，然后在独立 context 上拆 TUN 网卡、清 hosts、卸载映射、删防火墙规则，预算 5 秒（shutdownGrace）。清理是否报 warn 都不影响状态码；重复调用仍然返回 200。",
+        "responses": {
+          "200": {
+            "description": "已接单，进程随后退出",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/room/create": {
+      "post": {
+        "operationId": "createRoom",
+        "summary": "创建房间",
+        "description": "房间名去空格后不能为空，长度上限 48 个字符（rune）。subnet 可留空由核心挑；给了就必须能解析成 IPv4 网段，裸地址按 /24 处理。响应里 state 先为 punching，打洞成功后核心广播 connected。外壳给这个调用 25 秒。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 48
+                  },
+                  "subnet": {
+                    "type": "string",
+                    "description": "CIDR 或裸网络地址，如 10.20.30.0/24 或 10.20.30.0"
+                  },
+                  "psk": {
+                    "type": "string"
+                  },
+                  "max_members": {
+                    "type": "integer"
+                  },
+                  "allow_relay": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "三态：null 表示沿用配置默认值"
+                  },
+                  "transport": {
+                    "type": "string"
+                  },
+                  "readonly_share": {
+                    "type": "boolean",
+                    "description": "默认只接受只读文件共享"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "状态对象，state=punching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/api/room/join": {
+      "post": {
+        "operationId": "joinRoom",
+        "summary": "加入房间",
+        "description": "code 去空格后不能为空。endpoint 让登录页选的服务器也作用于要加入的房间。房间满/被拉黑/PSK 不对都是 4xx + 中文短语。外壳给这个调用 30 秒。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "psk": {
+                    "type": "string"
+                  },
+                  "nickname": {
+                    "type": "string"
+                  },
+                  "endpoint": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "状态对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "description": "PSK 校验失败一类",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "PSK 校验失败"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/room/leave": {
+      "post": {
+        "operationId": "leaveRoom",
+        "summary": "离开房间",
+        "description": "拆网卡、清成员、广播 status 与 members。",
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/room/rotate-psk": {
+      "post": {
+        "operationId": "rotatePSK",
+        "summary": "更换房间密钥",
+        "description": "新 PSK 只在这一个响应里出现，供房主复制；核心任何日志都不含它。",
+        "responses": {
+          "200": {
+            "description": "新密钥",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PSKResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members": {
+      "get": {
+        "operationId": "listMembers",
+        "summary": "成员列表",
+        "responses": {
+          "200": {
+            "description": "成员数组，空房间是空数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/members/{id}/kick": {
+      "post": {
+        "operationId": "kickMember",
+        "summary": "移出成员",
+        "description": "id 由前端 encodeURIComponent，核心按已解码路径取；空 id 或多一段路径直接 404。成功后核心自己广播 members 与一条 system chat，响应体不再携带前端需要等的数据。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/members/{id}/block": {
+      "post": {
+        "operationId": "blockMember",
+        "summary": "拉黑成员",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "permanent": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/members/{id}/role": {
+      "post": {
+        "operationId": "setMemberRole",
+        "summary": "改成员角色",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "member"
+                    ]
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "角色只能是 admin 或 member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "operationId": "sendChat",
+        "summary": "发一条房间消息",
+        "description": "尾部换行会被裁掉，去空白后不能为空，长度上限 2000 个字符（rune）。正文不可信且原样转发：前端转义渲染，核心改写会让发送者自己的气泡和别人收到的不一致。响应里的 id 与广播的 id 必须相同，前端用它去重。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "刚发出的消息对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "消息不能为空 / 消息太长",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/history": {
+      "get": {
+        "operationId": "chatHistory",
+        "summary": "聊天记录",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 120
+            },
+            "description": "越界会被夹到区间内，非数字按默认值"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "消息数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatHistory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares": {
+      "get": {
+        "operationId": "listShares",
+        "summary": "共享列表（含别人的）",
+        "responses": {
+          "200": {
+            "description": "共享数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shares"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createShare",
+        "summary": "导出一个本机目录",
+        "description": "path 去空格后不能为空。路径等用户输入一律经环境变量交给 PowerShell 助手，绝不拼进脚本文本。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "alias": {
+                    "type": "string"
+                  },
+                  "readonly": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "共享对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "共享目录不能为空",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/{id}": {
+      "put": {
+        "operationId": "updateShare",
+        "summary": "改共享只读位",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "readonly": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "null 表示不改"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的共享对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteShare",
+        "summary": "取消共享",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mounts": {
+      "get": {
+        "operationId": "listMounts",
+        "summary": "本机盘符映射",
+        "responses": {
+          "200": {
+            "description": "映射数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mounts"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMount",
+        "summary": "把共享挂成盘符",
+        "description": "盘符由外壳枚举空闲盘符后交给用户选，核心只校验格式：A-Z 单个字母，可带冒号，且不能是系统盘 C。share_id 不能为空。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "share_id": {
+                    "type": "string"
+                  },
+                  "drive": {
+                    "type": "string",
+                    "pattern": "^[ABD-Zabd-z]:?$",
+                    "description": "形如 E: 或 E；单个字母且不能是系统盘 C"
+                  }
+                },
+                "required": [
+                  "share_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "映射对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MountView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少共享 ID / 盘符格式不正确",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mounts/{share_id}": {
+      "delete": {
+        "operationId": "deleteMount",
+        "summary": "断开映射",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/custom": {
+      "get": {
+        "operationId": "listGames",
+        "summary": "自定义游戏预设",
+        "responses": {
+          "200": {
+            "description": "预设数组（只有用户加的，内置四个在前端）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Games"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createGame",
+        "summary": "新增预设",
+        "description": "name 与 process 去空格后都不能为空；proto 只接受 TCP/UDP/BOTH 或空；ports 只接受 6112、6112,14404、2300-2400 这几种写法（这些串会交给 netsh 和 Windows 防火墙，白名单是重点）。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "process": {
+                    "type": "string"
+                  },
+                  "proto": {
+                    "type": "string",
+                    "enum": [
+                      "TCP",
+                      "UDP",
+                      "BOTH",
+                      ""
+                    ]
+                  },
+                  "ports": {
+                    "type": "string"
+                  },
+                  "broadcast": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "process"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "带 id 的预设对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "游戏名称和进程名不能为空 / 端口格式不正确 / 协议只能是 TCP 或 UDP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/custom/{id}": {
+      "delete": {
+        "operationId": "deleteGame",
+        "summary": "删除预设",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "summary": "读全部设置",
+        "responses": {
+          "200": {
+            "description": "设置对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "patchSettings",
+        "summary": "改一个设置项",
+        "description": "正文必须**恰好一个键**：前端逐个键提交，接受多个就得让引擎定义顺序，而一批里失败一半是这层无法恢复的状态。值是原始 JSON，由引擎按键解释。响应是更新后的完整设置。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "description": "键取自 SettingsView 的字段名"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的设置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "每次只能修改一个设置项",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "applyGameProfile",
+        "summary": "启用游戏预设并打补丁",
+        "description": "这不是通用写设置入口（写设置用 PUT）。patch_applied 缺省视为 false。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "game_profile": {
+                    "type": "string"
+                  },
+                  "patch_applied": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的设置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/diagnose": {
+      "post": {
+        "operationId": "diagnose",
+        "summary": "逐项自检",
+        "description": "外壳给 90 秒（DiagnoseTimeout 默认 90s），期望部分结果而不是整体失败：单项检查失败不会让请求失败。请求体可为空对象；前端目前会带 {\"deep\": true}，核心当前忽略该字段，行为与非 deep 完全一致——不要依赖它。",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deep": {
+                    "type": "boolean",
+                    "description": "已接受但被忽略：核心不区分深浅检查，未来若要区分会先改这里"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "检查结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnoseView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/diagnose/fix": {
+      "post": {
+        "operationId": "diagnoseFix",
+        "summary": "一键修复诊断项",
+        "description": "只修 fixable 的两个键：hosts（重写 hosts 里的房间条目）和 firewall（在虚拟网卡上放行 TCP 445 入站并读回校验）。高危项（如注册表 AllowInsecureGuestAuth）永远不纳入自动修复，只能由用户自己动手。外壳给 60 秒，核心内部预算 45 秒（FixTimeout）。修不好返回 200 + fixed:false，不是错误状态码。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "enum": [
+                      "hosts",
+                      "firewall"
+                    ],
+                    "description": "要修复的检查项键，去空格后不能为空"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "修复结果（fixed=false 表示没修成，detail/message 说明原因）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnoseFixView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "key 为空 →「缺少要修复的检查项」；不支持的键 →「检查项 <key> 不支持一键修复」",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/traffic": {
+      "get": {
+        "operationId": "getTraffic",
+        "summary": "流量统计",
+        "parameters": [
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "1h",
+              "examples": [
+                "1m",
+                "15m",
+                "1h",
+                "1d",
+                "1w"
+              ]
+            },
+            "description": "1d/24h/1w 有专门档位，其余按 Go 的 time.ParseDuration 解析（15m、45s 都行）；空或解析失败回落到配置的默认窗口，不报错"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "统计对象，两个采样数组长度固定为 60 且永不为 null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrafficView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "operationId": "getLogs",
+        "summary": "读核心日志尾部",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 300
+            },
+            "description": "上限是为了不让一个乱来的调用把几 GB 的日志读进内存"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "日志行数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Logs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs/export": {
+      "get": {
+        "operationId": "exportLogs",
+        "summary": "导出整段日志",
+        "description": "返回 text/plain 而不是 JSON，带 Content-Disposition: attachment; filename=\"tunp2p-core-YYYYMMDD-HHMMSS.log\"，前端直接另存。",
+        "responses": {
+          "200": {
+            "description": "整段日志文本",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ws/events": {
+      "get": {
+        "operationId": "events",
+        "summary": "事件流 WebSocket",
+        "description": "ws://127.0.0.1:17899/ws/events?token=<token>。令牌走查询串（浏览器不能给 WS 握手加头）。升级后核心单向推送，每帧一条 JSON；前端只发心跳 {\"type\":\"ping\"}，核心回 {\"type\":\"pong\",\"data\":{\"ts\":<毫秒>}}。\n\n行为要点：\n- 升级成功后的**第一帧一定是 status**，否则每次重连后托盘要灰一秒。\n- 核心每 15 秒 ping 一次，45 秒读不到东西就断开；前端无事件 20 秒后自行回落到 REST 轮询。\n- 最多 8 个并发连接，超出的用 close code 4000（TryAgainLater）+ \"too many listeners\" 拒绝。\n- 慢消费者被丢弃而不是缓冲：队列 64 帧，连续 64 次投递失败就踢掉这个客户端。\n- 帧必须最小长度编码；用小负载配 64 位长度字段会被 Chromium 判成 Invalid frame header 并断开。",
+        "security": [
+          {
+            "coreTokenQuery": []
+          },
+          {
+            "coreTokenHeader": []
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "升级成功，随后是 EventFrame 序列"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "description": "核心正在退出，不再接受新的监听者",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "核心正在退出"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-websocket-events": [
+    {
+      "type": "status",
+      "data": "#/components/schemas/StatusView",
+      "when": "状态、链路、速率、时长变化；连接建立后的第一帧必定是它"
+    },
+    {
+      "type": "members",
+      "data": "#/components/schemas/Members",
+      "when": "成员增删、角色变更、连接方式切换"
+    },
+    {
+      "type": "chat",
+      "data": "#/components/schemas/ChatMessage",
+      "when": "收到聊天、踢人/拉黑的系统提示"
+    },
+    {
+      "type": "shares",
+      "data": "#/components/schemas/Shares",
+      "when": "共享变化"
+    },
+    {
+      "type": "mounts",
+      "data": "#/components/schemas/Mounts",
+      "when": "挂载变化"
+    },
+    {
+      "type": "transfer",
+      "data": "#/components/schemas/TransferEvent",
+      "when": "SMB 读写进度；同一 id 多次推送"
+    },
+    {
+      "type": "traffic",
+      "data": {
+        "type": "object",
+        "properties": {
+          "down_bps": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "up_bps": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "down_bps",
+          "up_bps"
+        ]
+      },
+      "when": "速率采样"
+    },
+    {
+      "type": "room",
+      "data": "#/components/schemas/StatusView",
+      "when": "房间被解散或被踢出"
+    },
+    {
+      "type": "toast",
+      "data": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "level"
+        ]
+      },
+      "when": "核心想直接提示用户时"
+    },
+    {
+      "type": "pong",
+      "data": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "毫秒时间戳"
+          }
+        },
+        "required": [
+          "ts"
+        ]
+      },
+      "when": "回应前端发的 {\"type\":\"ping\"}"
+    }
+  ],
+  "x-process-contract": {
+    "flags": {
+      "--listen": "必须解析到回环地址，否则 New() 直接拒绝启动；端口不能为 0",
+      "--core-token": "会话令牌；为空时只有设了 TUNP2P_CORE_DEV 才允许匿名启动",
+      "--data-dir": "核心私有数据目录（日志与 config.json）",
+      "--parent-pid": "外壳 PID；父进程消失时核心自行收尾退出，避免孤儿进程占着 wintun 网卡"
+    },
+    "limits": {
+      "max_body_bytes": 1048576,
+      "read_header_timeout_sec": 10,
+      "write_timeout_sec": 120,
+      "idle_timeout_sec": 120,
+      "diagnose_timeout_sec": 90,
+      "shutdown_grace_sec": 5,
+      "shell_waits_shutdown_sec": 6,
+      "chat_max_runes": 2000,
+      "room_name_max_runes": 48,
+      "password_max_bytes": 256,
+      "log_tail_max": 5000,
+      "chat_history_max": 1000,
+      "ws_max_clients": 8,
+      "traffic_points": 60
+    },
+    "error_mapping": {
+      "401": "核心令牌校验失败，请重启客户端",
+      "400": "请求来源不被允许（Host 非回环）/ 请求内容格式不正确 / 各接口的中文校验短语",
+      "404": "接口不存在",
+      "405": "该接口只支持 <METHOD> 请求",
+      "500": "引擎错误的原文（本程序的错误默认是要给用户看的）；handler panic 兜底为「核心内部错误」",
+      "4xx/5xx（引擎指定）": "引擎错误实现了 StatusError 接口时按它的 HTTPStatus() 输出，正文是错误原文；状态码小于 400 会被抬成 500",
+      "503": "请求已取消 / 核心正在退出",
+      "504": "信令服务响应超时"
+    }
+  }
+}

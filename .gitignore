@@ -1,0 +1,11 @@
+# vendored Go toolchain source (local build env only)
+client/tools/
+# build outputs
+client/dist/
+client/build/
+server/dist/
+**/dist/
+*.log
+node_modules/
+__pycache__/
+*.pyc

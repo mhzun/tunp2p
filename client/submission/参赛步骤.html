@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参赛步骤 · 2026 Qoder 高校创造力大赛 · TunP2P</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --ink:#16202c; --sub:#5b6b7d; --line:#dde5ee;
+    --blue:#1f6feb; --blue-bg:#e8f1fe; --ok:#1a7f4b; --ok-bg:#e5f6ec;
+    --warn:#9a6700; --warn-bg:#fff6e0; --bad:#c62828; --bad-bg:#fdecec;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.75 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;}
+  .wrap{max-width:860px;margin:0 auto;padding:28px 18px 80px}
+  h1{font-size:28px;line-height:1.35;margin:6px 0 10px}
+  h2{font-size:20px;margin:0 0 6px}
+  p{margin:8px 0}
+  a{color:var(--blue)}
+  code{background:#eef2f7;border:1px solid var(--line);border-radius:6px;padding:1px 6px;
+    font:13px/1.6 Consolas,"Courier New",monospace}
+  .sub{color:var(--sub);font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    padding:20px 22px;margin:16px 0;box-shadow:0 1px 2px rgba(20,32,44,.05)}
+  .banner{background:var(--warn-bg);border:1px solid #f0d9a0;border-radius:var(--r);
+    padding:14px 18px;margin:14px 0;color:var(--warn);font-size:15px}
+  .banner b{font-size:17px}
+  .step{display:flex;gap:16px;align-items:flex-start}
+  .num{flex:0 0 44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin-top:2px}
+  .step .body{flex:1;min-width:0}
+  .tag{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:2px}
+  .tag-you{background:var(--blue-bg);color:var(--blue)}
+  .tag-done{background:var(--ok-bg);color:var(--ok)}
+  .tag-opt{background:#eef2f7;color:var(--sub)}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:6px 0}
+  .check{list-style:none;padding-left:0}
+  .check li{padding-left:30px;position:relative}
+  .check li::before{content:"☐";position:absolute;left:2px;top:0;font-size:18px;color:var(--blue)}
+  .done-mark{background:var(--ok-bg);border:1px solid #bfe6cd;color:var(--ok);
+    border-radius:10px;padding:8px 12px;font-size:14px;margin:10px 0}
+  .warnbox{background:var(--bad-bg);border:1px solid #f3c1c1;color:var(--bad);
+    border-radius:10px;padding:10px 14px;font-size:14px;margin:10px 0}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f4f9}
+  .field{margin:10px 0}
+  .field label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+  input[type=text]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+    font:15px/1.5 inherit;font-family:inherit;background:#fbfcfe}
+  textarea{width:100%;min-height:340px;padding:12px;border:1px solid var(--line);border-radius:10px;
+    font:13px/1.7 Consolas,"Courier New",monospace;background:#fbfcfe;resize:vertical}
+  button{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px 18px;
+    font:600 15px/1.4 inherit;font-family:inherit;cursor:pointer}
+  button.ghost{background:#eef2f7;color:var(--ink)}
+  button:active{transform:translateY(1px)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .tree{background:#0f1722;color:#d7e3f9;border-radius:12px;padding:14px 16px;
+    font:13px/1.9 Consolas,"Courier New",monospace;overflow-x:auto;white-space:pre}
+  .tree i{color:#8fa3bd;font-style:normal}
+  .foot{color:var(--sub);font-size:13px;margin-top:26px;text-align:center}
+  @media (max-width:600px){ .step{gap:10px} .num{flex-basis:36px;height:36px;font-size:17px} h1{font-size:23px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="sub">2026 Qoder 高校创造力大赛 · 参赛作品：TunP2P · 赛道：LifeHack 生活娱乐</p>
+  <h1>照着做就能提交：一共 5 步</h1>
+  <p class="sub">这一页只讲「你要点哪里、粘什么」。作品本身（展示站、截图、帖子正文）我已经做好放在同一个文件夹里，你不需要写任何代码。</p>
+
+  <div class="banner">
+    <b>两个截止时间是同一天：2026-11-30 18:00</b>（报名截止 = 提交结果截止）。<br>
+    <span id="left-days">今天距截止还有 … 天。</span>
+    初筛结果 2026-12-07 公布，赛事 2026-12-15 结束。别拖到最后一天：认证和发布都要等审核。
+  </div>
+
+  <div class="warnbox">
+    比赛<b>原则上不接受本地文件、压缩包</b>当作品。评委要的是一个<b>公开能打开的 Qoder Sites 网址</b>。
+    所以文件夹里的 exe、服务端、文档都只是备份材料，<b>不要</b>把它们当作品上传；真正要交的是第 3 步那个网址 + 一篇论坛帖子。
+  </div>
+
+  <!-- ================= 第 0 步 ================= -->
+  <div class="card">
+    <div class="step">
+      <div class="num">0</div>
+      <div class="body">
+        <h2>先确认资格<span class="tag tag-you">要你本人做</span></h2>
+        <p class="sub">这四件事任何一件没做，后面都白交。认证要人工/学籍审核，<b>今天就做</b>。</p>
+        <ul class="check">
+          <li><b>我是在校大学生</b>（本科 / 专科 / 硕士 / 博士都算，含港澳台，不限专业）。已毕业或不在籍不符合参赛对象。</li>
+          <li><b>天池实名认证</b>：登录天池 → 右上角头像 → 个人中心 / 账号设置 → 实名认证，按提示完成。</li>
+          <li><b>阿里云大学生认证</b>：打开 <a href="https://university.aliyun.com/" target="_blank" rel="noopener">university.aliyun.com</a> → 学生认证，按提示提交学籍信息。</li>
+          <li><b>领学生权益</b>：打开 <a href="https://university.aliyun.com/action/qoder" target="_blank" rel="noopener">university.aliyun.com/action/qoder</a>，领 Qoder CN 免费一个月（参赛开发要用 Qoder，这个权益就是给参赛学生的）。</li>
+        </ul>
+        <div class="warnbox">规则原文意思：所有队员必须在初赛截止前完成天池实名 + 阿里云大学生认证，否则<b>取消评奖资格</b>。一个人参赛就认证你自己。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 第 1 步 ================= -->
+  <div class="card">
+    <div class="step">
+      <div class="num">1</div>
+      <div class="body">
+        <h2>报名（组队）<span class="tag tag-you">要你本人做</span></h2>
+        <ol>
+          <li>打开比赛入口：<a href="https://tianchi.aliyun.com/competition/entrance/532536" target="_blank" rel="noopener">tianchi.aliyun.com/competition/entrance/532536</a></li>
+          <li>没登录就先登录（天池 / 阿里云账号，和第 0 步认证的是同一个账号）。</li>
+          <li>点页面上的<b>报名 / 立即报名</b>按钮，按提示填队伍信息。<b>1–3 人一队，一个人也能报</b>；TunP2P 是你自己的项目，单人参赛即可。</li>
+          <li>赛道选 <b>LifeHack 生活娱乐</b>（联机打游戏、传文件属于生活娱乐场景）。</li>
+        </ol>
+        <div class="done-mark">做完的标志：入口页显示你已报名 / 已在队伍里，能看到「提交作品 / 论坛」入口。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 第 2 步 ================= -->
+  <div class="card">
+    <div class="step">
+      <div class="num">2</div>
+      <div class="body">
+        <h2>把展示站发布成公开网址<span class="tag tag-done">我已做好站</span><span class="tag tag-you">你点两下</span></h2>
+        <p>展示站在文件夹的 <code>site/web/</code> 里：打开就能在浏览器点一遍完整界面（演示模式），还有 15 张成品真截图、架构、开发过程与验收表。我已经在 Qoder 里验证并发布完成，地址是 <code>https://tunp2p-showcase-1xjyj0ioozi.qoder.zone</code>（现在还是私有，改公开后才对外可见）。</p>
+        <ol>
+          <li>在 Qoder 里打开本项目的<b>站点工作台</b>（没打开就在 Qoder 的站点列表里点 TunP2P 展示站）。</li>
+          <li>发布我已经做完，你只需把<b>访问范围改成「公开」</b>（站点设置 / 访问控制里的开关）。新站默认是私有的，<b>不改公开评委打不开</b>。</li>
+          <li>用<b>无痕窗口</b>打开 <code>https://tunp2p-showcase-1xjyj0ioozi.qoder.zone</code>，确认不登录也能看到页面。</li>
+        </ol>
+        <div class="done-mark">做完的标志：无痕窗口能打开该网址，且页面顶部有「在线演示」可以点。网址已预填进下面第 3 步的生成器，你只需填账号。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 第 3 步 ================= -->
+  <div class="card">
+    <div class="step">
+      <div class="num">3</div>
+      <div class="body">
+        <h2>在天池论坛发作品帖<span class="tag tag-you">要你本人做</span></h2>
+        <ol>
+          <li>打开比赛论坛：<a href="https://tianchi.aliyun.com/competition/entrance/532536/forum" target="_blank" rel="noopener">入口页 → 「论坛」标签</a> → 点<b>发布内容</b> → 选发帖。</li>
+          <li><b>标题</b>用生成器给出的那一行（开头带【2026 Qoder 高校创造力大赛】）。</li>
+          <li><b>正文</b>：在下面生成器里填好网址和账号 → 点「生成并复制帖子全文」→ 整段粘进正文框。</li>
+          <li>发帖表单里如果有<b>「关联比赛」</b>：选 <b>2026 Qoder 高校创造力大赛</b>；如果有<b>「所用的 Qoder 账号」</b>：填你登录 Qoder 用的账号（生成器里也会带上一行）。</li>
+          <li><b>作品链接</b>一栏（或正文开头）填第 2 步那个 <code>qoder.zone</code> 网址。</li>
+          <li>论坛能贴图的话，从 <code>screenshots/</code> 里挑 4–6 张插进正文（建议：01 登录、05 已连接、06 成员、11 诊断结果、13 后台实时）。站点里本来就有全部 15 张，贴图只是加分。</li>
+          <li>发布。发布后自己点一遍帖子里的链接，确认都能打开。</li>
+        </ol>
+        <div class="done-mark">做完的标志：论坛里能看到你的帖子，正文五段齐全（自我介绍 / 作品是什么 / 为什么做 / 怎么用 / 用 Qoder 做的过程），作品链接公开可打开。<b>提交就算完成了。</b></div>
+
+        <h2 style="margin-top:22px">帖子生成器</h2>
+        <p class="sub">填两三个空 → 点按钮 → 粘贴。正文已经按比赛要求的五段写好，不用你再组织语言。</p>
+        <div class="field">
+          <label for="f-url">作品链接（已预填发布地址；若重新发布换了网址再改）</label>
+          <input type="text" id="f-url" value="https://tunp2p-showcase-1xjyj0ioozi.qoder.zone" placeholder="https://xxxx-xxxx.qoder.zone">
+        </div>
+        <div class="field">
+          <label for="f-account">所用的 Qoder 账号（你登录 Qoder 的账号 / 邮箱）</label>
+          <input type="text" id="f-account" placeholder="例如 you@example.com">
+        </div>
+        <div class="field">
+          <label for="f-name">署名（可选：名字或网名 + 学校，不想写就留空）</label>
+          <input type="text" id="f-name" placeholder="例如：阿 Zun · XX 大学">
+        </div>
+        <div class="row">
+          <button id="gen" type="button">生成并复制帖子全文</button>
+          <button id="copy-title" class="ghost" type="button">只复制标题</button>
+          <span class="sub" id="gen-msg"></span>
+        </div>
+        <div class="field">
+          <label for="out">帖子全文（标题在第一行，正文从第二行开始；论坛标题栏单独粘第一行）</label>
+          <textarea id="out" readonly placeholder="点上面的按钮生成"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 第 4 步 ================= -->
+  <div class="card">
+    <div class="step">
+      <div class="num">4</div>
+      <div class="body">
+        <h2>社交传播（可选，冲传播奖）<span class="tag tag-opt">可跳过</span></h2>
+        <p>在微博 / 小红书 / B 站 / 朋友圈等任一处发一条介绍，标题或正文带 <b>【2026 Qoder 高校创造力大赛】</b> 并 <b>@qoder</b>，附上作品链接；然后把那条动态的链接编辑进论坛帖子末尾。传播奖名额有限（1000 份），不發也不影响主赛道评奖。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 第 5 步 ================= -->
+  <div class="card">
+    <div class="step">
+      <div class="num">5</div>
+      <div class="body">
+        <h2>提交前最后核对一遍<span class="tag tag-you">要你本人做</span></h2>
+        <ul class="check">
+          <li>天池实名 + 阿里云大学生认证都显示已通过。</li>
+          <li>比赛已报名，赛道是 LifeHack。</li>
+          <li>作品网址在无痕窗口能打开（= 已公开）。</li>
+          <li>论坛帖子已发布，五段齐全，关联比赛与 Qoder 账号已填。</li>
+          <li>帖子里没有账号密码、没有服务器后台登录地址、截图里的 IP 和机器名已打码（我给的截图已经处理过）。</li>
+          <li>现在时间早于 2026-11-30 18:00。</li>
+        </ul>
+        <table>
+          <tr><th>节点</th><th>时间</th></tr>
+          <tr><td>报名截止 / 提交结果截止</td><td><b>2026-11-30 18:00</b></td></tr>
+          <tr><td>初筛完成</td><td>2026-12-07 18:00</td></tr>
+          <tr><td>赛事结束</td><td>2026-12-15</td></tr>
+        </table>
+        <p class="sub">奖金池 ¥88,500：每个赛道一等 2 名 ¥5000、二等 3 名 ¥3000、三等 4 名 ¥2000、优秀 5 名 ¥500；提交合格即可领参与奖（限 2000 份）。一队最多拿一份现金奖，作品可以多投。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 文件夹说明 ================= -->
+  <div class="card">
+    <h2>这个文件夹里都有什么</h2>
+    <p class="sub">位置：<code>G:\File\Project\P2P Tools\submission\</code></p>
+    <div class="tree">submission/
+├─ 参赛步骤.html        <i>← 你现在看的这一页（含帖子生成器）</i>
+├─ 作品帖.txt           <i>← 帖子纯文本备份（网址留了空位）</i>
+├─ 提交清单.txt         <i>← 一页纸：哪样东西交到哪里</i>
+├─ site/web/            <i>← 展示站源码，Qoder 发布的就是它</i>
+│   ├─ index.html
+│   └─ assets/          <i>（样式、脚本、logo、15 张截图）</i>
+├─ screenshots/         <i>← 15 张成品真截图（已打码），论坛贴图用</i>
+└─ 备份材料/            <i>← 不上传！评委要源码时再给</i>
+    ├─ 客户端成品/       <i>TunP2P.exe + tunp2p-core.exe + 运行说明</i>
+    ├─ 服务端/           <i>Linux 二进制 + install.sh + 部署指引 + 自检脚本</i>
+    └─ 文档/             <i>核心 API 文档、openapi.json、信令协议、HANDOFF.md</i></div>
+    <p class="sub">再次提醒：<b>备份材料不进投稿</b>。比赛要的是公开网址 + 论坛帖子；exe 和压缩包原则上不被接受。</p>
+  </div>
+
+  <p class="foot">本页为一次性参赛指引 · 信息核对自比赛官方页面（2026-11-08）· 若官方规则有更新，以官方页面为准</p>
+</div>
+
+<script>
+(function () {
+  var DEADLINE = new Date("2026-11-30T18:00:00+08:00");
+  var days = Math.ceil((DEADLINE - new Date()) / 86400000);
+  document.getElementById("left-days").textContent =
+    days > 0 ? "今天距截止还有 " + days + " 天。" : "已过截止时间，请先确认官方是否延期。";
+
+  var TITLE = "【2026 Qoder 高校创造力大赛】TunP2P：一个房间号，把异地两台电脑拉进同一个局域网（LifeHack）";
+
+  function build(url, account, name) {
+    var who = name ? name : "一名在校大学生";
+    return TITLE + "\n\n" +
+"# 自我介绍\n" +
+"我是" + who + "，这次一个人参赛（队伍 1 人）。TunP2P 的客户端、服务端、网页管理后台和部署文档，都是在 Qoder 里用对话驱动完成的：我提需求和验收标准，它读代码、改代码、跑真机验证，每一轮都以「跑到没错误为止」结束。\n\n" +
+"# 作品是什么\n" +
+"一句话：你和朋友各在自己的 Windows 电脑上打开 TunP2P，填同一个房间号，两台异地电脑就像插在同一台交换机上——能联机打游戏、互传文件、把对方的共享文件夹映射成「此电脑」里的一个盘符。\n" +
+"作品链接（Qoder Sites，公开可访问）：" + url + "\n" +
+"打开链接就能在浏览器里点一遍完整界面：创建房间拿邀请码、成员加入、文件共享、游戏预设、一键诊断逐行出结果（演示模式、示例数据，不下载任何东西）。页面里还有 15 张打包成品的真实运行截图、架构图和验收表。\n\n" +
+"# 为什么做\n" +
+"起点是我自己和朋友联机时反复遇到的三件事：\n" +
+"1. 异地联机打游戏：对战平台要装客户端要会员，自己开端口映射要懂路由器，租云服务器中转要花钱还多一跳延迟。TunP2P 用房间号 + PSK 让双方 UDP 打洞直连，游戏里填对方的虚拟网卡地址就能开局。\n" +
+"2. 传文件：聊天软件有大小限制，网盘要先传再下，公网开 SMB 等于把共享暴露给全网扫描。TunP2P 的共享只在房间内可达、走加密隧道，还能一键映射成盘符，只读可写自己选。\n" +
+"3. 账号安全：这是我的私人工具，所以客户端没有注册入口，账号只能由我在网页后台创建；后台登录有算式人机验证，同一 IP 连错 5 次锁 15 分钟。\n\n" +
+"# 怎么用（照着点即可）\n" +
+"1. 打开作品链接，页面中部就是可点的演示界面，点左侧「连接」。\n" +
+"2. 点「创建房间」，填个名字确认，拿到邀请码；约 2 秒后演示成员自动加入，左侧「成员」页能看到直连状态和延迟，还能发一句聊天。\n" +
+"3. 切到「文件共享」加一条共享、点「映射盘符」；切到「游戏预设」加一条 TCP 25565 看看规则长什么样。\n" +
+"4. 回「连接」点「一键诊断」：九行检查先摊开骨架，再逐行填结论，连不上时它告诉你卡在哪一项。\n" +
+"5. 想看真机证据：往下翻「真实截图」15 张（打包 exe 真登录真建房真诊断 + 无头浏览器真点后台）；想在两台真电脑上用，需要 Windows + 管理员权限 + 站长发放的账号，页面「怎么用」有五步说明。\n\n" +
+"# 用 Qoder 做出来的过程\n" +
+"交给 Qoder 的六步：\n" +
+"1. 先立契约：让它读 Go 核心的 OpenAPI 与 API 文档，逐个核对界面要用的接口，产出 35 项契约检查；后来它自己查出 5 处违约（协议枚举、端口类型、自造 id、漏传只读共享、没有 WS 心跳）并按文档改回。\n" +
+"2. 外壳与界面：Python 外壳管窗口/托盘/提权/单实例，界面原生 HTML/CSS/JS，系统能力全在 Go 核心；我提的硬要求是「不许有黑窗口一闪一闪」「托盘退出必须退干净」，它实现并写了单元测试盯住。\n" +
+"3. 定位线上故障：我报「信令服务地址不存在」，它先抓线上 /healthz 的响应指纹，确认服务器跑的是旧协议二进制，并指出改客户端也没用（旧协议成员信息里没有对端地址，打不了洞），我据此选了服务端改造。\n" +
+"4. 服务端与后台：在原服务端工作区里把账号存储抽象成文件/MySQL 两套接口，重写 v1 信令，做出带验证码与 IP 锁定的网页后台，能实时看每个账号的在线会话与协议版本。\n" +
+"5. 把部署压成一条命令：我是小白，只肯传文件和粘命令。部署文档改到第五版，正文只剩五步；install.sh 先校验 ELF 架构与新版特征、探数据库，通过才覆盖 systemd 单元（旧的先备份）。我踩到的传错二进制、脚本 CRLF 两个坑都是它看我贴的终端输出定位修掉的。\n" +
+"6. 真机验收：这台机器没有 Node/Docker/MySQL，前端验收一律无头 Edge + CDP 真点。我报的页面滑不动、诊断等太久、文件共享空白框、托盘误报核心异常四个问题都是这样复现修好的；端到端 51 项在源码版和打包成品上各跑一遍。\n" +
+"我改了什么：方向和验收标准由我定（选服务端改造、禁止自助注册、部署一条命令、界面不许空白框和整页转圈、托盘不许误报）；每一轮我拿真实成品去点，把看到的问题原样贴回去，不接受「应该可以了」。有一次它覆盖了我已有的检查脚本，我指出后它从编辑器文件历史逐字恢复再改成追加。\n" +
+"凭证：作品站「开发过程」一节有完整验收表（契约 35/35、端到端 51/51、核心冒烟 26/26、配置 12/12、外壳托盘 23/23、登录风暴 40/40、服务端自检 19/19、后台真点 13/13、剥前缀挂载 6/6，两个 Go 仓库 go test + go vet 干净），全部实跑；「真实截图」15 张来自打包成品与真实服务端，截图中的公网 IP、内网 IP、机器名与用户目录已打码。\n" +
+"如实说明两件还没验证的事：MySQL 后端在本机没连过真库（只做过编译与静态检查，服务器部署第一步就是跑 -check 暴露问题）；两台真实异地电脑之间的完整隧道联调还没做。\n\n" +
+"赛道：LifeHack 生活娱乐\n" +
+"所用的 Qoder 账号：" + account + "\n";
+  }
+
+  var out = document.getElementById("out");
+  var msg = document.getElementById("gen-msg");
+  function copyText(text, okMsg) {
+    function fallback() {
+      out.value = text;
+      out.removeAttribute("readonly");
+      out.focus(); out.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      out.setAttribute("readonly", "");
+      msg.textContent = ok ? okMsg : "浏览器不让自动复制：全文已在框里选中，按 Ctrl+C 即可。";
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { msg.textContent = okMsg; }, fallback);
+    } else fallback();
+  }
+  document.getElementById("gen").addEventListener("click", function () {
+    var url = document.getElementById("f-url").value.trim();
+    var account = document.getElementById("f-account").value.trim();
+    var name = document.getElementById("f-name").value.trim();
+    if (!/^https:\/\/[^\s]+$/i.test(url)) {
+      msg.textContent = "先填第 2 步的作品链接（https:// 开头的公开网址）。";
+      document.getElementById("f-url").focus();
+      return;
+    }
+    if (!account) {
+      msg.textContent = "还要填所用的 Qoder 账号（比赛要求必填）。";
+      document.getElementById("f-account").focus();
+      return;
+    }
+    var text = build(url, account, name);
+    out.value = text;
+    copyText(text, "已复制全文：去论坛正文框 Ctrl+V；标题单独粘第一行。");
+  });
+  document.getElementById("copy-title").addEventListener("click", function () {
+    copyText(TITLE, "标题已复制。");
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# 构建产物（可重建）
+bin/
+obj/
+build/
+dist/
+__pycache__/
+*.pyc
+
+# 日志
+*.log

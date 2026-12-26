@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TunP2P — 把两台异地电脑拉进同一个局域网</title>
+<meta name="description" content="TunP2P 是一个 Windows 桌面 P2P 组网工具：一个房间号让异地两台电脑像在同一局域网里联机打游戏、共享文件、映射网络驱动器。2026 Qoder 高校创造力大赛 LifeHack 赛道参赛作品。">
+<meta name="theme-color" content="#0a0f16">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topnav">
+  <div class="wrap topnav-in">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span><span>TunP2P</span></a>
+    <nav class="navlinks" aria-label="页面导航">
+      <a href="#demo">在线演示</a>
+      <a href="#shots">真实截图</a>
+      <a href="#how">怎么用</a>
+      <a href="#arch">架构</a>
+      <a href="#process">开发过程</a>
+      <a href="#download">下载</a>
+    </nav>
+    <div class="spacer"></div>
+    <span class="track-chip">LifeHack 生活娱乐</span>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero wrap" aria-labelledby="hero-h">
+    <p class="eyebrow">2026 Qoder 高校创造力大赛 · 参赛作品</p>
+    <h1 id="hero-h">把两台异地电脑，拉进同一个局域网</h1>
+    <p class="lede">你和朋友各在自己的 Windows 电脑上打开 TunP2P，用同一个房间号连起来，就能像坐在同一间宿舍里那样联机打游戏、互传文件、把对方的共享文件夹映射成本地磁盘。流量走 P2P 直连，服务器只负责帮双方认识，不中转内容。</p>
+    <div class="hero-chips">
+      <div class="stat-chip"><b>51/51</b><span>端到端真点验收</span></div>
+      <div class="stat-chip"><b>v1</b><span>信令协议版本</span></div>
+      <div class="stat-chip"><b>8.0s</b><span>一轮完整自检（原 19.7s）</span></div>
+      <div class="stat-chip"><b>0</b><span>目标电脑需要装的运行库</span></div>
+    </div>
+  </section>
+
+  <section id="demo" class="wrap" aria-labelledby="demo-h">
+    <div class="sec-head">
+      <p class="eyebrow">在线演示</p>
+      <h2 id="demo-h">先在浏览器里点一遍</h2>
+      <p>下面这套界面与桌面成品是同一套布局和交互：创建房间拿到邀请码、成员加入、一键诊断逐行填结果。演示模式跑的是示例数据，不建立真实隧道，也不需要下载任何东西。</p>
+    </div>
+    <div class="demo-note">
+      <span class="pill pill-warn"><span class="dot"></span>演示模式</span>
+      <span>示例数据，不产生真实网络连接。真实成品需要 Windows、管理员权限，以及由站长在后台创建的账号。</span>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" id="demo-reset" type="button">重置演示</button>
+    </div>
+
+    <div class="demo" id="demo-app">
+      <nav class="demo-side" aria-label="演示导航">
+        <div class="demo-brand"><span class="brand-mark" aria-hidden="true"></span><span>TunP2P</span></div>
+        <ul class="demo-nav" id="demo-nav">
+          <li><button type="button" data-view="connect" aria-current="true"><span class="ico" aria-hidden="true">⇄</span>连接</button></li>
+          <li><button type="button" data-view="members"><span class="ico" aria-hidden="true">◎</span>成员<i class="badge" id="demo-badge" hidden>2</i></button></li>
+          <li><button type="button" data-view="files"><span class="ico" aria-hidden="true">▤</span>文件共享</button></li>
+          <li><button type="button" data-view="games"><span class="ico" aria-hidden="true">▲</span>游戏预设</button></li>
+          <li><button type="button" data-view="settings"><span class="ico" aria-hidden="true">⚙</span>设置</button></li>
+        </ul>
+        <div class="demo-foot">
+          <div class="link-state" id="demo-link"><span class="dot"></span><span id="demo-link-text">未连接</span></div>
+          <div class="rate"><span id="demo-down">↓ 0 B/s</span><span id="demo-up">↑ 0 B/s</span></div>
+        </div>
+      </nav>
+      <div class="demo-main">
+        <div class="demo-top">
+          <div class="room-chip" id="demo-room" hidden><span>房间</span><code id="demo-code">—</code>
+            <button class="btn btn-sm" id="demo-copy" type="button">复制邀请码</button></div>
+          <div class="spacer"></div>
+          <div class="me-chip">演示账号 · 房主</div>
+        </div>
+        <div class="demo-view" id="demo-view" tabindex="-1"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="why" class="wrap" aria-labelledby="why-h">
+    <div class="sec-head">
+      <p class="eyebrow">为什么做</p>
+      <h2 id="why-h">三个具体的麻烦，不是抽象的痛点</h2>
+      <p>这个工具的起点是我自己和朋友联机时反复遇到的三件事。</p>
+    </div>
+    <div class="grid c3">
+      <article class="card why-card">
+        <div class="ico-lg" aria-hidden="true">▲</div>
+        <h3>异地联机打游戏</h3>
+        <p class="before">对战平台要装客户端、要会员；自己开端口映射要懂路由器；租云服务器中转要花钱，还平白多一跳延迟。</p>
+        <p class="after">一个<b>房间号 + 一个 PSK</b>，双方 UDP 打洞直连。游戏里填对方的 TUN 地址就能开局，延迟是两台机器之间的真实延迟。</p>
+      </article>
+      <article class="card why-card">
+        <div class="ico-lg" aria-hidden="true">▤</div>
+        <h3>传文件与映射磁盘</h3>
+        <p class="before">聊天软件传文件有大小限制，网盘要先上传再下载，公网开 SMB 又等于把共享暴露给全网扫描。</p>
+        <p class="after">共享只在房间内可达，走加密隧道。可以一键映射成<b>「此电脑」里的一个盘符</b>，只读还是可写自己选。</p>
+      </article>
+      <article class="card why-card">
+        <div class="ico-lg" aria-hidden="true">⚿</div>
+        <h3>私人工具，账号自己发</h3>
+        <p class="before">开放注册的服务谁都能进；管理后台一旦挂在公网，撞库脚本第一个就找上它。</p>
+        <p class="after">客户端<b>没有注册入口</b>，账号只能由我在网页后台建。后台有算式验证码，同一 IP 连错 5 次锁 15 分钟。</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="shots" class="wrap" aria-labelledby="shots-h">
+    <div class="sec-head">
+      <p class="eyebrow">真实截图</p>
+      <h2 id="shots-h">成品跑起来的样子</h2>
+      <p>全部来自打包后的 <code>TunP2P.exe</code> 与真实服务端：本地起一套服务、用一次性账号真登录、真建房、真跑诊断，再用无头浏览器真点后台。截图中的公网 IP、内网 IP、机器名与用户目录已打码，点图可放大。</p>
+    </div>
+    <div class="shots" id="shot-grid"></div>
+  </section>
+
+  <section id="how" class="wrap" aria-labelledby="how-h">
+    <div class="sec-head">
+      <p class="eyebrow">怎么用</p>
+      <h2 id="how-h">五步，从零到联机</h2>
+      <p>想直接点界面就看上面的<a href="#demo">在线演示</a>；想在真实两台电脑上用，按下面五步。</p>
+    </div>
+    <ol class="steps">
+      <li><div><b>下载并解压成品目录</b><p>目录里只有 <code>TunP2P.exe</code>、<code>tunp2p-core.exe</code> 和一份运行说明。目标电脑不需要装 Python，也不需要装任何运行库。</p></div></li>
+      <li><div><b>双击 TunP2P.exe，允许管理员权限</b><p>创建虚拟网卡、映射网络驱动器这两件事需要管理员令牌。程序会常驻托盘，关掉窗口只是收起来。</p></div></li>
+      <li><div><b>用站长发给你的账号登录</b><p>客户端不能自助注册——账号只能由我在服务端后台（地址不公开）创建、改名、停用或删除。这是刻意的。</p></div></li>
+      <li><div><b>创建房间，把邀请码和 PSK 发给朋友</b><p>朋友选「加入房间」，填同样的房间号与 PSK。连上后成员页会显示对方是直连还是中继、延迟多少。</p></div></li>
+      <li><div><b>加一条游戏预设，或挂载对方的共享</b><p>游戏预设填名称、协议和端口（例如 TCP 25565）；文件共享页可以把对方目录映射成一个盘符。连不上就点「一键诊断」，它会逐行告诉你卡在哪一项。</p></div></li>
+    </ol>
+  </section>
+
+  <section id="arch" class="wrap" aria-labelledby="arch-h">
+    <div class="sec-head">
+      <p class="eyebrow">架构</p>
+      <h2 id="arch-h">服务器只牵线，内容不经过它</h2>
+      <p>客户端是「Python 外壳 + 原生网页界面 + Go 核心」三层，服务端是 Go 写的 v1 信令 + 网页管理后台。</p>
+    </div>
+    <div class="arch">
+      <figure class="flow" style="margin:0">
+        <svg viewBox="0 0 520 330" role="img" aria-label="两台电脑通过信令服务器交换地址后建立 P2P 直连隧道，打洞失败时经服务器中继">
+          <defs>
+            <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+            </marker>
+          </defs>
+          <g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12">
+            <rect x="14" y="16" width="140" height="62" rx="10" fill="#121a25" stroke="#27374b"/>
+            <text x="84" y="41" fill="#e8eef6" text-anchor="middle" font-size="13">电脑 A · 房主</text>
+            <text x="84" y="60" fill="#8ea0b6" text-anchor="middle">TUN 10.20.30.1</text>
+
+            <rect x="366" y="16" width="140" height="62" rx="10" fill="#121a25" stroke="#27374b"/>
+            <text x="436" y="41" fill="#e8eef6" text-anchor="middle" font-size="13">电脑 B · 成员</text>
+            <text x="436" y="60" fill="#8ea0b6" text-anchor="middle">TUN 10.20.30.2</text>
+
+            <rect x="180" y="140" width="160" height="66" rx="10" fill="#0e141d" stroke="#3b82f6"/>
+            <text x="260" y="165" fill="#e8eef6" text-anchor="middle" font-size="13">信令服务器</text>
+            <text x="260" y="184" fill="#8ea0b6" text-anchor="middle">/tunp2p/v1/signal</text>
+            <text x="260" y="199" fill="#64768c" text-anchor="middle" font-size="11">账号 · 房间 · 候选地址</text>
+
+            <g color="#22d3ee" stroke="#22d3ee" stroke-width="1.6" fill="none" marker-end="url(#arw)">
+              <path d="M84 82 L84 173 L176 173"/>
+              <path d="M436 82 L436 173 L344 173"/>
+            </g>
+            <text x="94" y="126" fill="#22d3ee" font-size="11">① 上报候选地址</text>
+            <text x="346" y="126" fill="#22d3ee" font-size="11" text-anchor="end">① 上报候选地址</text>
+
+            <g stroke="#2ec27e" stroke-width="2.6" fill="none" color="#2ec27e" marker-end="url(#arw)">
+              <path d="M158 47 L362 47"/>
+            </g>
+            <text x="260" y="36" fill="#2ec27e" text-anchor="middle" font-size="12">② UDP 打洞成功 → 加密直连隧道</text>
+            <text x="260" y="66" fill="#64768c" text-anchor="middle" font-size="11">游戏流量 / 文件共享 / 聊天都走这里</text>
+
+            <g stroke="#f0a92a" stroke-width="1.6" stroke-dasharray="6 5" fill="none" color="#f0a92a" marker-end="url(#arw)">
+              <path d="M120 82 L120 250 L240 250 L240 210"/>
+              <path d="M400 82 L400 250 L280 250 L280 210"/>
+            </g>
+            <text x="260" y="272" fill="#f0a92a" text-anchor="middle" font-size="11">③ 打洞失败且房间允许中继时，才经服务器转发</text>
+
+            <rect x="14" y="292" width="492" height="30" rx="8" fill="#0e141d" stroke="#1e2a3a"/>
+            <text x="260" y="312" fill="#8ea0b6" text-anchor="middle" font-size="11">核心只监听 127.0.0.1，每个请求带 X-Core-Token；界面通过 WebSocket 收增量事件</text>
+          </g>
+        </svg>
+        <figcaption class="flow-legend">
+          <span><i style="background:#22d3ee"></i>信令（只交换地址）</span>
+          <span><i style="background:#2ec27e"></i>P2P 直连（默认）</span>
+          <span><i style="background:#f0a92a"></i>中继（兜底，可关）</span>
+        </figcaption>
+      </figure>
+      <div class="hl">
+        <article class="hl-item">
+          <h3>界面不碰系统，系统调用全在核心里</h3>
+          <p>Go 核心只监听回环地址，接口带 <code>X-Core-Token</code>；Python 外壳负责窗口、托盘、提权与单实例；界面是原生 HTML/CSS/JS，不引框架。三者之间的契约由 <code>openapi.json</code> 固定，并有 35 项自动检查盯着。</p>
+        </article>
+        <article class="hl-item">
+          <h3>客户端和服务端说同一套话</h3>
+          <p>v1 信令走 <code>/tunp2p/v1/signal</code>，帧结构 <code>{type,id,data}</code> 配 <code>*_ack</code>。服务端下发 <code>observed_addr</code>、<code>tun_ip</code>、<code>subnet</code>、<code>psk_generation</code>——少了这些字段，双方根本没有足够信息打洞。</p>
+        </article>
+        <article class="hl-item">
+          <h3>诊断是流式的，不是一整页转圈</h3>
+          <p>先推 9 行骨架，再分两波并发填结果：权限与网卡先回，UDP、信令、SMB、hosts、防火墙后回。每项独立 20s 预算与 panic 恢复，一项崩了不影响其余。实测整轮从 19.7s 降到 8.0s。</p>
+        </article>
+        <article class="hl-item">
+          <h3>后台能看见每个账号的实时状态</h3>
+          <p>账号增删改、角色、停用、在线会话、协议版本与连接数都在一页里实时刷新。登录要过算式验证码，同 IP 连错 5 次锁 15 分钟；改密或停用会立刻踢掉已有会话。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="process" class="wrap" aria-labelledby="process-h">
+    <div class="sec-head">
+      <p class="eyebrow">用 Qoder 做出来的过程</p>
+      <h2 id="process-h">哪几步交给它，我改了什么</h2>
+      <p>整个项目是在 Qoder 里以对话驱动完成的：我提需求与验收标准，它读代码、改代码、跑真机验证；每一轮都以「跑到没错误为止」结束，而不是以「看起来能跑」结束。</p>
+    </div>
+    <div class="grid c2">
+      <ol class="timeline">
+        <li>
+          <span class="when">第 1 步 · 先立契约</span>
+          <b>把接口写成检查脚本，再动界面</b>
+          <p>先让 Qoder 读核心的 OpenAPI 与 API 文档，逐个核对界面要用的接口，产出 35 项契约检查。后来它自己查出 5 处违约（协议枚举、端口类型、自造 id、漏传只读共享、没有 WS 心跳），全部按文档改回。</p>
+        </li>
+        <li>
+          <span class="when">第 2 步 · 外壳与界面</span>
+          <b>三层分工，一次打包</b>
+          <p>Python 外壳管窗口/托盘/提权/单实例，界面用原生 HTML/CSS/JS，系统能力全在 Go 核心。我提的硬要求是「不许有黑窗口一闪一闪」「托盘退出必须真的退干净」，它用 HideWindow 与独立退出线程 + 超时兜底实现，并写了单元测试盯住。</p>
+        </li>
+        <li>
+          <span class="when">第 3 步 · 定位线上故障</span>
+          <b>「信令服务地址不存在」到底是谁的错</b>
+          <p>我报了这个错。Qoder 没有直接改客户端，而是先抓线上 <code>/healthz</code> 的响应指纹，确认服务器上跑的是旧协议二进制（只有 <code>/ws</code>）。它还指出：就算把客户端改过去也没用，旧协议的成员信息里没有对端地址，根本打不了洞。我据此选了「服务端 adopts v1」这条路。</p>
+        </li>
+        <li>
+          <span class="when">第 4 步 · 服务端与后台</span>
+          <b>在原有工作区里改，不另起炉灶</b>
+          <p>我要求账号只能由我在服务器上建、后台要能实时看每个账号状态、要防爆破。它在原服务端仓库里把账号存储抽象成接口（文件 / MySQL 两套），重写 v1 信令，做出带验证码与 IP 锁定的网页后台；初始口令登录后立刻在设置页改掉，之后所有账号的增删改都在后台完成。</p>
+        </li>
+        <li>
+          <span class="when">第 5 步 · 把部署压成一条命令</span>
+          <b>我是小白，只肯传文件和粘命令</b>
+          <p>部署文档改到第五版：正文只剩五步，开发细节挪进「可以整段忽略」的附录。<code>install.sh</code> 会先校验 ELF 架构与新版特征、跑 <code>-check</code> 探数据库，通过后才覆盖 systemd 单元（旧的先备份）。我实际踩到的两个坑——传错二进制、脚本 CRLF 导致 <code>set: pipefail</code> 报错——都是它根据我贴的终端输出定位并修掉的。</p>
+        </li>
+        <li>
+          <span class="when">第 6 步 · 真机验收</span>
+          <b>用无头浏览器真点，而不是只看代码</b>
+          <p>这台机器没有 Node / Docker / MySQL，前端验收一律用无头 Edge + CDP 真点。我报的四个界面问题（页面滑不动、诊断等太久、文件共享下面两条空白框、托盘误报「核心异常」）都是这样复现并修好的，端到端 51 项在源码版和打包成品上各跑一遍。</p>
+        </li>
+      </ol>
+      <div>
+        <div class="card verify">
+          <div class="panel-head"><h3>验收结果</h3><div class="spacer"></div><span class="pill pill-ok"><span class="dot"></span>全部实跑</span></div>
+          <table class="tbl">
+            <thead><tr><th>检查项</th><th>怎么跑的</th><th>结果</th></tr></thead>
+            <tbody>
+              <tr><td>客户端接口契约</td><td>比对 OpenAPI 与前端请求体</td><td class="ok">35/35</td></tr>
+              <tr><td>端到端界面验收</td><td>真启动成品 + CDP 真点</td><td class="ok">51/51</td></tr>
+              <tr><td>核心冒烟</td><td>真起核心逐个调接口</td><td class="ok">26/26</td></tr>
+              <tr><td>配置读写</td><td>沙箱目录真写真读</td><td class="ok">12/12</td></tr>
+              <tr><td>外壳 / 托盘 / 关闭行为</td><td>真发 WM_CLOSE 与退出指令</td><td class="ok">23/23</td></tr>
+              <tr><td>登录风暴</td><td>连点登录按钮量防抖</td><td class="ok">40/40</td></tr>
+              <tr><td>服务端接口自检</td><td>真起服务端跑接口</td><td class="ok">19/19</td></tr>
+              <tr><td>后台浏览器真点</td><td>无头 Edge 登录建号改名</td><td class="ok">13/13</td></tr>
+              <tr><td>后台带前缀剥挂载</td><td>本地假反代 + 无头浏览器</td><td class="ok">6/6</td></tr>
+              <tr><td>Go 单元测试（两个仓库）</td><td><code>go test ./...</code> + <code>go vet</code></td><td class="ok">干净</td></tr>
+            </tbody>
+          </table>
+          <p class="sub" style="margin-top:12px">还没验证的两件事，如实说明：MySQL 后端在本机没连过真库（这台机器没有 MySQL，只做过编译与静态检查，服务器上第一步就是跑 <code>-check</code> 暴露问题）；两台真实异地电脑之间的完整隧道联调还没做。</p>
+        </div>
+        <div class="card" style="margin-top:calc(var(--gap) * .7)">
+          <div class="panel-head"><h3>我改了什么</h3></div>
+          <p class="sub" style="line-height:1.8">方向与验收标准由我定：选服务端改造而不是改客户端、账号禁止自助注册、部署必须压成一条命令、界面不许有空白框和整页转圈、托盘不许误报。每一轮我都拿真实成品去点，把看到的问题原样贴回去，而不是接受「应该可以了」。有一次它覆盖了我已有的检查脚本，我指出来之后它从编辑器的文件历史里逐字恢复，再改成追加。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="wrap" aria-labelledby="dl-h">
+    <div class="sec-head">
+      <p class="eyebrow">下载与部署</p>
+      <h2 id="dl-h">成品是什么样</h2>
+      <p>客户端是一个免安装的目录，服务端是一条命令。账号由站长发放，客户端没有注册入口。</p>
+    </div>
+    <div class="grid c2">
+      <div class="card dl-box">
+        <div class="panel-head"><h3>Windows 客户端</h3><div class="spacer"></div><span class="pill">0.1.0</span></div>
+        <div class="dl-row"><b>TunP2P.exe</b><div class="spacer"></div><span class="mono">约 26 MB · 外壳与界面</span></div>
+        <div class="dl-row"><b>tunp2p-core.exe</b><div class="spacer"></div><span class="mono">约 13 MB · Go 核心</span></div>
+        <div class="dl-row"><b>运行说明.txt</b><div class="spacer"></div><span class="mono">一页纸</span></div>
+        <p class="sub">两个 exe 放在同一个目录里双击即可，目标电脑不需要 Python、不需要额外运行库。需要 Windows 10/11 与管理员权限（创建虚拟网卡）。WebView2 运行时若缺失，程序会用中文提示去哪里装，而不是崩掉。</p>
+        <p class="sub">成品向站长索取——这是私人工具，不开放公开注册与公开下载。</p>
+      </div>
+      <div class="card dl-box">
+        <div class="panel-head"><h3>服务端（Linux + 1panel + MySQL）</h3></div>
+        <p class="sub">上传一个静态链接的二进制和安装脚本，然后粘一条命令。脚本会自己校验架构、探数据库、备份旧的 systemd 单元、装好并自检。</p>
+        <pre class="cmd"><span class="c"># 上传到 /opt/tunp2p/ 之后</span>
+sudo bash /opt/tunp2p/install.sh</pre>
+        <p class="sub">信令与管理后台都只绑回环地址，由 nginx 反代出去：<code>/tunp2p/v1/signal</code> 走 WebSocket，管理后台走另一个不公开的前缀、剥前缀转后台。服务器重启后由 systemd 自启；MySQL 起得慢时进程会每 3 秒重试，库一起来就活。</p>
+        <p class="sub">配套三个自检脚本分别验接口、验后台页面真点、验后台这种带前缀挂载，都在部署指引里。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="brand" style="font-size:14px"><span class="brand-mark" aria-hidden="true"></span>TunP2P</span>
+    <span>2026 Qoder 高校创造力大赛 · LifeHack 生活娱乐赛道</span>
+    <div class="spacer"></div>
+    <span>开发与部署均由 Qoder 完成</span>
+  </div>
+</footer>
+
+<div class="toast-host" id="toast-host" aria-live="polite"></div>
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="截图放大">
+  <button class="btn btn-sm" id="lb-close" type="button">关闭 ✕</button>
+  <img id="lb-img" alt="">
+  <p class="cap" id="lb-cap"></p>
+</div>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>TunP2P 管理后台</title>
+<style>
+  :root { --bg:#0a0f16; --card:#111a26; --card2:#0d1520; --line:#22303f; --line2:#2c3d50;
+          --fg:#e6edf5; --dim:#8ea0b6; --ok:#30a46c; --warn:#f5a524; --err:#e5484d; --accent:#4c8dff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.55 -apple-system,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif; }
+  a { color:var(--accent); }
+  header { display:flex; align-items:center; gap:14px; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card2); position:sticky; top:0; z-index:5; }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:650; letter-spacing:.2px; }
+  .mark { width:22px; height:22px; border-radius:7px; background:linear-gradient(140deg,#2f6bd8,#39c2a2); }
+  .grow { flex:1; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { font-size:12px; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:2px 10px; background:var(--card); }
+  .chip b { color:var(--fg); font-weight:600; }
+  main { padding:18px 20px 40px; display:grid; gap:16px; max-width:1180px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { margin:0 0 4px; font-size:15px; }
+  .sub { color:var(--dim); font-size:12.5px; margin:0 0 12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+  label.field { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--dim); }
+  input, select { background:var(--card2); border:1px solid var(--line2); color:var(--fg); border-radius:8px; padding:7px 9px; font:inherit; min-width:130px; }
+  input:focus, select:focus { outline:1px solid var(--accent); }
+  button { background:var(--accent); border:0; color:#fff; border-radius:8px; padding:8px 13px; font:inherit; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid var(--line2); color:var(--fg); }
+  button.danger { background:transparent; border:1px solid #6b2b2e; color:#ff9ba0; }
+  button:disabled { opacity:.5; cursor:default; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--dim); font-weight:550; border-bottom:1px solid var(--line); padding:6px 8px; white-space:nowrap; }
+  td { border-bottom:1px solid var(--line); padding:7px 8px; vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  code, .mono { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#b9c9dd; }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+  .dot.on { background:var(--ok); box-shadow:0 0 0 3px rgba(48,164,108,.18); }
+  .dot.off { background:#42566b; }
+  .pill { font-size:11.5px; border-radius:999px; padding:1px 8px; border:1px solid var(--line2); color:var(--dim); }
+  .pill.owner { border-color:#4c8dff66; color:#a8c6ff; }
+  .pill.admin { border-color:#6b551f; color:#ffdf9e; }
+  .pill.off { border-color:#74383c; color:#ff9ba0; }
+  .banner { border:1px solid #6b551f; background:#1b1508; color:#ffdf9e; padding:10px 12px; border-radius:10px; font-size:13px; }
+  .errbox { border:1px solid #74383c; background:#1a0f11; color:#ff9ba0; padding:9px 11px; border-radius:9px; font-size:13px; margin-top:10px; }
+  .okbox { border:1px solid #2a6b4a; background:#0b1712; color:#8fe0b4; padding:9px 11px; border-radius:9px; font-size:13px; margin-top:10px; }
+  .hint { color:var(--dim); font-size:12px; }
+  #login { max-width:352px; margin:9vh auto; }
+  #login .card { padding:20px; }
+  #captcha { border:1px solid var(--line2); border-radius:8px; background:#0f1620; cursor:pointer; display:block; }
+  .tabs { display:flex; gap:6px; }
+  .tab { border:1px solid var(--line2); background:var(--card2); color:var(--dim); border-radius:8px; padding:6px 12px; font-size:13px; cursor:pointer; }
+  .tab.active { color:var(--fg); border-color:var(--accent); background:#14263c; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .nowrap { white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .mask { position:fixed; inset:0; background:rgba(4,8,14,.66); display:flex; align-items:center; justify-content:center; z-index:20; }
+  .sheet { width:min(420px,92vw); background:var(--card); border:1px solid var(--line2); border-radius:12px; padding:18px; box-shadow:0 18px 50px rgba(0,0,0,.5); }
+  .sheet h3 { margin:0 0 4px; font-size:15px; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <div class="brand" style="margin-bottom:12px"><span class="mark"></span> TunP2P 管理后台</div>
+    <p class="sub">只有这里能建号。客户端不能自己注册。</p>
+    <form id="login-form" autocomplete="off">
+      <label class="field" style="margin-bottom:10px">用户名
+        <input id="li-user" autocomplete="username" required>
+      </label>
+      <label class="field" style="margin-bottom:12px">密码
+        <input id="li-pass" type="password" autocomplete="current-password" required>
+      </label>
+      <div style="display:flex;gap:10px;align-items:end;margin-bottom:12px">
+        <label class="field">人机验证
+          <img id="captcha" width="150" height="46" alt="验证码" title="看不清就点一下换一张">
+        </label>
+        <label class="field" style="flex:1">答案
+          <input id="li-captcha" inputmode="numeric" autocomplete="off" placeholder="算一下" required>
+        </label>
+      </div>
+      <button id="li-go" style="width:100%">登录</button>
+      <div id="li-msg" hidden></div>
+    </form>
+  </div>
+  <p class="hint" style="text-align:center">口令输错 5 次会锁这个 IP 15 分钟</p>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="brand"><span class="mark"></span> TunP2P</div>
+    <div class="tabs">
+      <button class="tab active" data-view="live">实时状态</button>
+      <button class="tab" data-view="accounts">账号管理</button>
+      <button class="tab" data-view="settings">设置</button>
+    </div>
+    <div class="grow"></div>
+    <div class="chips" id="chips"></div>
+    <button class="ghost" id="whoami">—</button>
+  </header>
+
+  <main>
+    <div id="warn-box"></div>
+
+    <div id="modal" class="mask" hidden>
+      <div class="sheet">
+        <h3 id="md-title"></h3>
+        <p class="sub" id="md-hint"></p>
+        <label class="field" style="margin-bottom:12px"><span id="md-label"></span>
+          <input id="md-input" style="width:100%">
+        </label>
+        <div class="row">
+          <button id="md-ok">确定</button>
+          <button class="ghost" id="md-cancel">取消</button>
+        </div>
+        <div id="md-msg" hidden></div>
+      </div>
+    </div>
+
+    <section data-pane="live">
+      <div class="card">
+        <h2>当前连接</h2>
+        <p class="sub">每 2 秒自动刷新。远端地址是服务器看到的来源地址，打洞要靠它。</p>
+        <div id="sessions"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>运行时</h2>
+        <p class="sub">信令协议 v1 · 路径 <code>/tunp2p/v1/signal</code></p>
+        <div id="runtime"></div>
+      </div>
+    </section>
+
+    <section data-pane="accounts" hidden>
+      <div class="card">
+        <h2>账号</h2>
+        <p class="sub">role 为 user 的只能登客户端；owner / admin 才能进这个后台。</p>
+        <div id="accounts"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>新建账号</h2>
+        <p class="sub">给对方发用户名和密码，他在客户端登录即可。昵称可留空（默认同用户名）。</p>
+        <form id="new-form" class="row">
+          <label class="field">用户名<input id="na-user" required placeholder="3-32 位字母数字_-" maxlength="32"></label>
+          <label class="field">密码<input id="na-pass" type="text" autocomplete="off" required minlength="8" placeholder="至少 8 位"></label>
+          <label class="field">昵称<input id="na-nick" maxlength="32" placeholder="可选"></label>
+          <label class="field">角色<select id="na-role">
+            <option value="user">user（仅客户端）</option><option value="admin">admin（可用后台）</option><option value="owner">owner</option>
+          </select></label>
+          <button id="na-go">创建</button>
+        </form>
+        <div id="new-msg" hidden></div>
+      </div>
+    </section>
+
+    <section data-pane="settings" hidden>
+      <div class="grid2">
+        <div class="card">
+          <h2>改密码</h2>
+          <p class="sub">初始口令请立刻换掉——它是整台服务器的门。</p>
+          <form id="pwd-form">
+            <label class="field" style="margin-bottom:8px">当前密码<input id="pw-old" type="password" autocomplete="current-password" required></label>
+            <label class="field" style="margin-bottom:10px">新密码（至少 8 位）<input id="pw-new" type="password" autocomplete="new-password" required minlength="8"></label>
+            <button>改密码</button>
+          </form>
+          <div id="pwd-msg" hidden></div>
+        </div>
+        <div class="card">
+          <h2>改用户名</h2>
+          <p class="sub">成员 ID 不变，房间和黑名单不会被改名打断。改完要重新登录。</p>
+          <form id="ren-form">
+            <label class="field" style="margin-bottom:10px">新用户名<input id="rn-new" required maxlength="32"></label>
+            <button>改用户名</button>
+          </form>
+          <div id="ren-msg" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var token = sessionStorage.getItem("tunp2p.console.token") || "";
+  // 接口前缀跟着页面所在目录走：nginx 把 /admin/ 剥掉前缀转发进来，
+  // 写死 "/api/..." 的页面一旦被挂到 /admin/ 下就全打不到后端（本地直连时看不出问题）。
+  var API = location.pathname.replace(/\/[^/]*$/, "") + "/api/v1/console/";
+  var me = { username: "", role: "" };
+  var timer = null;
+
+  function $(sel) { return document.querySelector(sel); }
+  function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function api(path, opts) {
+    var o = opts || {};
+    o.headers = o.headers || {};
+    if (token) o.headers["Authorization"] = "Bearer " + token;
+    if (o.body && !o.headers["Content-Type"]) o.headers["Content-Type"] = "application/json";
+    return fetch(path, o).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: { code: "http_" + r.status, message: "HTTP " + r.status } }; })
+        .then(function (j) { j.__status = r.status; return j; });
+    });
+  }
+  function msg(node, text, kind) {
+    node.hidden = !text;
+    node.className = kind === "ok" ? "okbox" : "errbox";
+    node.textContent = text || "";
+  }
+  function showLogin() {
+    $("#login").hidden = false; $("#app").hidden = true;
+    if (timer) { clearInterval(timer); timer = null; }
+    loadCaptcha();
+  }
+  function showApp() {
+    $("#login").hidden = true; $("#app").hidden = false;
+    $("#whoami").textContent = me.username + "（" + me.role + "）";
+    refresh();
+    if (timer) clearInterval(timer);
+    timer = setInterval(refresh, 2000);
+  }
+
+  // 验证码要把 id 一起交回去，图片本身给不出这个 id，所以挂在元素上
+  function loadCaptcha() {
+    return api(API + "captcha", { method: "POST" }).then(function (r) {
+      if (r.ok) {
+        $("#captcha").src = r.data.image;
+        $("#captcha").setAttribute("data-id", r.data.id);
+      }
+    });
+  }
+
+  $("#captcha").addEventListener("click", loadCaptcha);
+
+  $("#login-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var go = $("#li-go");
+    go.disabled = true;
+    msg($("#li-msg"), "");
+    api(API + "login", {
+      method: "POST",
+      body: JSON.stringify({
+        username: $("#li-user").value, password: $("#li-pass").value,
+        captcha_id: (document.querySelector("#captcha").getAttribute("data-id") || ""),
+        captcha_answer: $("#li-captcha").value
+      })
+    }).then(function (r) {
+      go.disabled = false;
+      if (!r.ok) {
+        msg($("#li-msg"), r.error.message);
+        $("#li-captcha").value = "";
+        loadCaptcha();
+        return;
+      }
+      token = r.data.token;
+      sessionStorage.setItem("tunp2p.console.token", token);
+      me = { username: r.data.username, role: r.data.role };
+      if (r.data.password_too_short) {
+        weakPassword("你用的还是初始/过短的口令，去「设置」里改掉。");
+      }
+      $("#li-pass").value = ""; $("#li-captcha").value = "";
+      showApp();
+    });
+  });
+
+  function weakPassword(text) {
+    $("#warn-box").innerHTML = "";
+    $("#warn-box").appendChild(el("div", "banner", text));
+  }
+
+  function refresh() {
+    api(API + "status").then(function (r) {
+      if (r.__status === 401) { token = ""; sessionStorage.removeItem("tunp2p.console.token"); showLogin(); return; }
+      if (!r.ok) { msg($("#warn-box"), r.error.message); return; }
+      render(r.data);
+    });
+  }
+
+  function render(st) {
+    var rt = st.runtime || {};
+    $("#chips").innerHTML = "";
+    [["协议", "v" + rt.proto_version], ["连接", rt.connections], ["房间", rt.rooms],
+     ["运行", human(rt.uptime_seconds)], ["版本", rt.version]].forEach(function (p) {
+      var c = el("span", "chip");
+      c.appendChild(document.createTextNode(p[0] + " "));
+      c.appendChild(el("b", "", p[1] === undefined || p[1] === null ? "—" : p[1]));
+      $("#chips").appendChild(c);
+    });
+
+    renderSessions(st.sessions || []);
+    renderRuntime(st);
+    renderAccounts(st.accounts || []);
+  }
+
+  function renderSessions(list) {
+    var host = $("#sessions");
+    host.innerHTML = "";
+    if (!list.length) { host.appendChild(el("p", "hint", "现在没有任何连接。")); return; }
+    var t = el("table"), head = el("tr");
+    ["账号", "成员 ID", "设备 ID", "远端地址", "房间", "已登录"].forEach(function (h) { head.appendChild(el("th", "", h)); });
+    t.appendChild(head);
+    list.forEach(function (s) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "", s.username || "—"));
+      tr.appendChild(el("td", "mono", s.member_id || "—"));
+      tr.appendChild(el("td", "mono", s.device_id || "—"));
+      tr.appendChild(el("td", "mono", s.remote_addr || "—"));
+      tr.appendChild(el("td", "mono", s.room_code || "不在房间"));
+      tr.appendChild(el("td", "", s.authed ? "是" : "否（未过首帧）"));
+      t.appendChild(tr);
+    });
+    host.appendChild(t);
+  }
+
+  function renderRuntime(st) {
+    var host = $("#runtime");
+    host.innerHTML = "";
+    var dl = el("dl", "chips");
+    var items = [["信令", st.runtime.signalling], ["Go", st.runtime.go_version], ["中继帧", st.runtime.relay_frames], ["服务器时间", st.server_time]];
+    if (st.persisted) {
+      Object.keys(st.persisted).forEach(function (k) { items.push(["库·" + k, st.persisted[k]]); });
+    }
+    items.forEach(function (p) { dl.appendChild(el("span", "chip", p[0] + " " + (p[1] === undefined ? "—" : p[1]))); });
+    host.appendChild(dl);
+  }
+
+  function renderAccounts(list) {
+    var host = $("#accounts");
+    host.innerHTML = "";
+    var t = el("table"), head = el("tr");
+    ["状态", "用户名", "成员 ID", "昵称", "角色", "房间", "创建", "操作"].forEach(function (h) { head.appendChild(el("th", "", h)); });
+    t.appendChild(head);
+    list.forEach(function (a) {
+      var tr = el("tr");
+      var st = el("td");
+      var d = el("span", "dot " + (a.online ? "on" : "off"));
+      st.appendChild(d);
+      st.appendChild(document.createTextNode(a.disabled ? "已停用" : (a.online ? "在线" : "离线")));
+      if (a.disabled) st.appendChild(el("span", "pill off", "停用"));
+      tr.appendChild(st);
+      tr.appendChild(el("td", "", a.username));
+      tr.appendChild(el("td", "mono", a.member_id));
+      tr.appendChild(el("td", "", a.nickname || "—"));
+      var role = el("td");
+      role.appendChild(el("span", "pill " + (a.role === "owner" ? "owner" : (a.role === "admin" ? "admin" : "")), a.role));
+      tr.appendChild(role);
+      tr.appendChild(el("td", "mono", a.room_code || "—"));
+      tr.appendChild(el("td", "nowrap", (a.created_at || "").slice(0, 10)));
+      tr.appendChild(actions(a));
+      t.appendChild(tr);
+    });
+    host.appendChild(t);
+  }
+
+  // ask 取代 window.prompt：浏览器在部分场景下会直接忽略 prompt（自动化里也是死的），
+  // 而且它没法做输入类型校验。这里返回一个 Promise，取消时给 null。
+  function ask(title, opts) {
+    var o = opts || {};
+    return new Promise(function (resolve) {
+      $("#md-title").textContent = title;
+      $("#md-hint").textContent = o.hint || "";
+      $("#md-label").textContent = o.label || "值";
+      $("#md-input").type = o.secret ? "password" : "text";
+      $("#md-input").value = o.value || "";
+      msg($("#md-msg"), "");
+      $("#modal").hidden = false;
+      function done(v) {
+        $("#modal").hidden = true;
+        $("#md-ok").onclick = null; $("#md-cancel").onclick = null;
+        resolve(v);
+      }
+      $("#md-ok").onclick = function () {
+        var v = $("#md-input").value.trim();
+        if (!v) { msg($("#md-msg"), "不能留空"); return; }
+        if (o.min && v.length < o.min) { msg($("#md-msg"), "至少 " + o.min + " 位"); return; }
+        done(v);
+      };
+      $("#md-cancel").onclick = function () { done(null); };
+      setTimeout(function () { $("#md-input").focus(); }, 30);
+    });
+  }
+
+  function askConfirm(title, hint) {
+    return new Promise(function (resolve) {
+      $("#md-title").textContent = title;
+      $("#md-hint").textContent = hint || "";
+      $("#md-label").textContent = "输入用户名以确认";
+      $("#md-input").type = "text";
+      $("#md-input").value = "";
+      msg($("#md-msg"), "");
+      $("#modal").hidden = false;
+      function done(v) {
+        $("#modal").hidden = true;
+        $("#md-ok").onclick = null; $("#md-cancel").onclick = null;
+        resolve(v);
+      }
+      $("#md-ok").onclick = function () {
+        if ($("#md-input").value.trim() !== title.split(" ")[1]) { msg($("#md-msg"), "把用户名打对，别手滑"); return; }
+        done(true);
+      };
+      $("#md-cancel").onclick = function () { done(false); };
+    });
+  }
+
+  function actions(a) {
+    var box = el("div", "actions");
+    function btn(label, cls, fn) {
+      var b = el("button", cls, label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      box.appendChild(b);
+      return b;
+    }
+    btn("改密", "ghost", function () {
+      ask("给 " + a.username + " 设新密码", { hint: "至少 8 位；改完该账号的后台会话会立刻失效。", secret: true, min: 8 })
+        .then(function (pw) { if (pw) post(API + "accounts/password", { username: a.username, password: pw }); });
+    });
+    btn("昵称", "ghost", function () {
+      ask("昵称", { label: "成员在房间里看到的名字", value: a.nickname || a.username })
+        .then(function (nick) { if (nick) post(API + "accounts/nickname", { username: a.username, nickname: nick }); });
+    });
+    btn("改名", "ghost", function () {
+      ask("改登录用户名", { label: "新用户名", hint: "成员 ID 不变，房间和黑名单不受影响。", value: a.username })
+        .then(function (next) { if (next && next !== a.username) post(API + "accounts/rename", { username: a.username, next: next }); });
+    });
+    if (me.role === "owner") {
+      btn("角色", "ghost", function () {
+        ask("角色", { label: "owner / admin / user", hint: "user 只能登客户端；owner 才能改别人的角色。", value: a.role })
+          .then(function (next) { if (next) post(API + "accounts/role", { username: a.username, role: next }); });
+      });
+    }
+    btn(a.disabled ? "启用" : "停用", a.disabled ? "" : "danger", function () {
+      post(API + "accounts/disabled", { username: a.username, disabled: !a.disabled });
+    });
+    if (a.username !== me.username) {
+      btn("删除", "danger", function () {
+        askConfirm("删除 " + a.username + "？", "对方立刻无法登录，房间位置会空出来；历史黑名单不会跟着删。")
+          .then(function (yes) {
+            if (yes) api(API + "accounts?username=" + encodeURIComponent(a.username), { method: "DELETE" }).then(after);
+          });
+      });
+    }
+    return box;
+  }
+
+  function post(path, body) {
+    return api(path, { method: "POST", body: JSON.stringify(body) }).then(after);
+  }
+  function after(r) {
+    if (!r.ok) { alert(r.error.message); return; }
+    if (r.data && r.data.relogin) {
+      alert("已更新，请用新" + (r.data.username ? "用户名" : "口令") + "重新登录。");
+      signOut(false);
+      return;
+    }
+    refresh();
+  }
+
+  function signOut(callApi) {
+    if (callApi !== false) api(API + "logout", { method: "POST" });
+    token = "";
+    sessionStorage.removeItem("tunp2p.console.token");
+    showLogin();
+  }
+
+  $("#whoami").addEventListener("click", function () { signOut(true); });
+  $all(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      $all(".tab").forEach(function (t) { t.classList.toggle("active", t === tab); });
+      $all("section[data-pane]").forEach(function (sec) { sec.hidden = sec.getAttribute("data-pane") !== tab.dataset.view; });
+    });
+  });
+
+  $("#new-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var go = $("#na-go");
+    go.disabled = true;
+    api(API + "accounts", {
+      method: "POST",
+      body: JSON.stringify({ username: $("#na-user").value, password: $("#na-pass").value,
+                             nickname: $("#na-nick").value, role: $("#na-role").value })
+    }).then(function (r) {
+      go.disabled = false;
+      msg($("#new-msg"), r.ok ? "" : r.error.message, r.ok ? "ok" : "err");
+      if (r.ok) {
+        $("#new-msg").hidden = false;
+        $("#new-msg").className = "okbox";
+        $("#new-msg").textContent = "已建好 " + r.data.username + "（成员 ID " + r.data.member_id + "），把用户名密码发给对方就能登录了。";
+        $("#na-user").value = ""; $("#na-pass").value = ""; $("#na-nick").value = "";
+        refresh();
+      }
+    });
+  });
+
+  $("#pwd-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    api(API + "me/password", { method: "POST", body: JSON.stringify({ old: $("#pw-old").value, new: $("#pw-new").value }) })
+      .then(function (r) {
+        msg($("#pwd-msg"), r.ok ? "" : r.error.message, r.ok ? "ok" : "err");
+        if (r.ok) { $("#pwd-msg").hidden = false; $("#pwd-msg").className = "okbox"; $("#pwd-msg").textContent = "已改，请用新密码重新登录。"; signOut(false); }
+      });
+  });
+
+  $("#ren-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    api(API + "me/username", { method: "POST", body: JSON.stringify({ next: $("#rn-new").value }) })
+      .then(function (r) {
+        msg($("#ren-msg"), r.ok ? "" : r.error.message, r.ok ? "ok" : "err");
+        if (r.ok) signOut(false);
+      });
+  });
+
+  function human(sec) {
+    if (!sec && sec !== 0) return "—";
+    sec = Math.floor(sec);
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    if (d) return d + " 天 " + h + " 小时";
+    if (h) return h + " 小时 " + m + " 分";
+    return m + " 分";
+  }
+
+  // 启动：有旧 token 就先验一下还活着不
+  if (token) {
+    api(API + "me").then(function (r) {
+      if (!r.ok) { showLogin(); return; }
+      me = { username: r.data.username, role: r.data.role };
+      showApp();
+    });
+  } else {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>
